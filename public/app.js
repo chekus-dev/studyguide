@@ -1,0 +1,656 @@
+const page = document.body.dataset.page;
+const $ = (sel) => document.querySelector(sel);
+
+let state = JSON.parse(localStorage.getItem("study-guide-state") || "null") || {
+  subject: "computer_studies", level: "JSS1", topic: "", steps: [], 
+  activeStep: 0, history: [], hintCount: 1, busy: false 
+};
+
+const COURSES_KEY = "study-guide-courses";
+
+function getSavedCourses() {
+  const courses = JSON.parse(localStorage.getItem(COURSES_KEY) || "[]");
+  return Array.isArray(courses) ? courses : [];
+}
+
+function saveCurrentCourse() {
+  if (!state.topic || !Array.isArray(state.steps) || state.steps.length === 0) return;
+  if (!state.courseId) {
+    state.courseId = globalThis.crypto?.randomUUID?.()
+      || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  const courses = getSavedCourses();
+  const course = { ...state, busy: false, updatedAt: new Date().toISOString() };
+  const existingIndex = courses.findIndex((savedCourse) => savedCourse.courseId === course.courseId);
+  if (existingIndex === -1) courses.unshift(course);
+  else courses[existingIndex] = course;
+  localStorage.setItem(COURSES_KEY, JSON.stringify(courses));
+}
+
+function saveState() {
+  saveCurrentCourse();
+  localStorage.setItem("study-guide-state", JSON.stringify(state));
+}
+
+function renderSavedCourses() {
+  const list = $("#saved-course-list");
+  if (!list) return;
+
+  const courses = getSavedCourses().sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
+  $("#course-library-count").textContent = `${courses.length} ${courses.length === 1 ? "lesson" : "lessons"}`;
+  list.replaceChildren();
+
+  if (courses.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "course-library-empty";
+    empty.textContent = "Your generated lessons will appear here so you can return to them later.";
+    list.appendChild(empty);
+    return;
+  }
+
+  courses.forEach((course) => {
+    const card = document.createElement("article");
+    card.className = "saved-course-item";
+
+    const details = document.createElement("div");
+    details.className = "saved-course-details";
+    const title = document.createElement("h3");
+    title.textContent = course.topic || "Untitled lesson";
+    const meta = document.createElement("p");
+    const subject = course.subject === "computer_studies" ? "Computer Studies" : "English Language";
+    meta.textContent = `${subject} · ${course.level || "Class level not set"} · ${course.steps.length} steps`;
+    details.append(title, meta);
+
+    const progressTrack = document.createElement("div");
+    progressTrack.className = "saved-course-progress";
+    const progress = document.createElement("span");
+    const percent = Math.min(100, Math.round((course.activeStep / course.steps.length) * 100));
+    progress.style.width = `${percent}%`;
+    progressTrack.appendChild(progress);
+
+    const actions = document.createElement("div");
+    actions.className = "saved-course-actions";
+    const openButton = document.createElement("button");
+    openButton.className = "saved-course-open";
+    openButton.type = "button";
+    openButton.dataset.courseAction = "open";
+    openButton.dataset.courseId = course.courseId;
+    openButton.textContent = state.courseId === course.courseId ? "Continue" : "Open lesson";
+    const removeButton = document.createElement("button");
+    removeButton.className = "saved-course-remove";
+    removeButton.type = "button";
+    removeButton.dataset.courseAction = "remove";
+    removeButton.dataset.courseId = course.courseId;
+    removeButton.setAttribute("aria-label", `Remove ${course.topic || "untitled lesson"}`);
+    removeButton.textContent = "Remove";
+    actions.append(openButton, removeButton);
+
+    card.append(details, progressTrack, actions);
+    list.appendChild(card);
+  });
+}
+
+// --- PERFECT MARKDOWN PARSER USING MARKED.JS ---
+function renderMarkdown(container, markdown) {
+  container.classList.add("markdown-body");
+  // Parse the markdown into HTML using marked.js
+  container.innerHTML = marked.parse(String(markdown));
+}
+
+function initTutorSidebarResizer() {
+  const resizer = $("#tutor-sidebar-resizer");
+  const sidebar = $(".sidebar");
+  const minWidth = 80;
+  const maxWidth = 360;
+  const widthKey = "study-guide-tutor-sidebar-width";
+  const layoutKey = "study-guide-tutor-sidebar-layout";
+  const savedWidth = Number(localStorage.getItem(widthKey));
+  const currentLayout = localStorage.getItem(layoutKey) === "icons-only-v1";
+  let sidebarWidth = currentLayout && Number.isFinite(savedWidth) && savedWidth >= minWidth && savedWidth <= maxWidth
+    ? savedWidth
+    : minWidth;
+  localStorage.setItem(layoutKey, "icons-only-v1");
+  if (!currentLayout) localStorage.setItem(widthKey, String(sidebarWidth));
+
+  const applyWidth = (width) => {
+    sidebarWidth = Math.max(minWidth, Math.min(maxWidth, width));
+    document.documentElement.style.setProperty("--sidebar-width", `${sidebarWidth}px`);
+    sidebar.classList.toggle("is-compact", sidebarWidth <= 120);
+    resizer.setAttribute("aria-valuenow", String(sidebarWidth));
+  };
+
+  applyWidth(sidebarWidth);
+
+  resizer.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    resizer.setPointerCapture(event.pointerId);
+    document.body.style.userSelect = "none";
+
+    const onPointerMove = (moveEvent) => applyWidth(moveEvent.clientX);
+    const onPointerUp = () => {
+      resizer.removeEventListener("pointermove", onPointerMove);
+      resizer.removeEventListener("pointerup", onPointerUp);
+      resizer.removeEventListener("pointercancel", onPointerUp);
+      document.body.style.userSelect = "";
+      localStorage.setItem("study-guide-tutor-sidebar-width", String(sidebarWidth));
+    };
+
+    resizer.addEventListener("pointermove", onPointerMove);
+    resizer.addEventListener("pointerup", onPointerUp);
+    resizer.addEventListener("pointercancel", onPointerUp);
+  });
+
+  resizer.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    applyWidth(sidebarWidth + (event.key === "ArrowLeft" ? -20 : 20));
+    localStorage.setItem("study-guide-tutor-sidebar-width", String(sidebarWidth));
+  });
+}
+
+function initTutorChatResizer() {
+  const resizer = $("#tutor-chat-resizer");
+  const mainContent = $(".main-content");
+  const root = document.documentElement;
+  const savedWidth = Number(localStorage.getItem("study-guide-tutor-chat-width"));
+  let chatWidth = Number.isFinite(savedWidth) && savedWidth > 0 && savedWidth <= 100
+    ? savedWidth
+    : 100;
+
+  const getBounds = () => {
+    const styles = getComputedStyle(mainContent);
+    const paddingLeft = parseFloat(styles.paddingLeft);
+    const contentWidth = mainContent.clientWidth - paddingLeft - parseFloat(styles.paddingRight);
+    return {
+      left: mainContent.getBoundingClientRect().left + paddingLeft,
+      width: contentWidth,
+      min: Math.min(1, 320 / contentWidth) * 100
+    };
+  };
+
+  const applyWidth = (width) => {
+    const bounds = getBounds();
+    chatWidth = Math.max(bounds.min, Math.min(100, width));
+    root.style.setProperty("--tutor-chat-width", `${chatWidth}%`);
+    resizer.setAttribute("aria-valuemin", String(Math.round(bounds.min)));
+    resizer.setAttribute("aria-valuenow", String(Math.round(chatWidth)));
+  };
+
+  applyWidth(chatWidth);
+
+  resizer.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    resizer.setPointerCapture(event.pointerId);
+    document.body.style.userSelect = "none";
+
+    const onPointerMove = (moveEvent) => {
+      const bounds = getBounds();
+      applyWidth(((moveEvent.clientX - bounds.left) / bounds.width) * 100);
+    };
+    const onPointerUp = () => {
+      resizer.removeEventListener("pointermove", onPointerMove);
+      resizer.removeEventListener("pointerup", onPointerUp);
+      resizer.removeEventListener("pointercancel", onPointerUp);
+      document.body.style.userSelect = "";
+      localStorage.setItem("study-guide-tutor-chat-width", String(chatWidth));
+    };
+
+    resizer.addEventListener("pointermove", onPointerMove);
+    resizer.addEventListener("pointerup", onPointerUp);
+    resizer.addEventListener("pointercancel", onPointerUp);
+  });
+
+  resizer.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    applyWidth(chatWidth + (event.key === "ArrowLeft" ? -5 : 5));
+    localStorage.setItem("study-guide-tutor-chat-width", String(chatWidth));
+  });
+}
+
+function initTutorChatHeightResizer() {
+  const resizer = $("#tutor-chat-height-resizer");
+  const chat = $("#tutor-chat-panel");
+  const root = document.documentElement;
+  const minHeight = 320;
+  let chatHeight = Number(localStorage.getItem("study-guide-tutor-chat-height"));
+
+  const maxHeight = () => Math.max(minHeight, window.innerHeight * 3);
+  const applyHeight = (height) => {
+    chatHeight = Math.max(minHeight, Math.min(maxHeight(), height));
+    root.style.setProperty("--tutor-chat-height", `${chatHeight}px`);
+    resizer.setAttribute("aria-valuemax", String(Math.round(maxHeight())));
+    resizer.setAttribute("aria-valuenow", String(Math.round(chatHeight)));
+  };
+
+  if (Number.isFinite(chatHeight) && chatHeight >= minHeight) applyHeight(chatHeight);
+  else applyHeight(chat.getBoundingClientRect().height);
+
+  resizer.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    resizer.setPointerCapture(event.pointerId);
+    document.body.style.userSelect = "none";
+
+    const onPointerMove = (moveEvent) => {
+      applyHeight(moveEvent.clientY - chat.getBoundingClientRect().top);
+    };
+    const onPointerUp = () => {
+      resizer.removeEventListener("pointermove", onPointerMove);
+      resizer.removeEventListener("pointerup", onPointerUp);
+      resizer.removeEventListener("pointercancel", onPointerUp);
+      document.body.style.userSelect = "";
+      localStorage.setItem("study-guide-tutor-chat-height", String(chatHeight));
+    };
+
+    resizer.addEventListener("pointermove", onPointerMove);
+    resizer.addEventListener("pointerup", onPointerUp);
+    resizer.addEventListener("pointercancel", onPointerUp);
+  });
+
+  resizer.addEventListener("keydown", (event) => {
+    if (event.key === "Home") {
+      event.preventDefault();
+      applyHeight(window.innerHeight - 48);
+    } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault();
+      applyHeight(chatHeight + (event.key === "ArrowUp" ? 40 : -40));
+    } else {
+      return;
+    }
+    localStorage.setItem("study-guide-tutor-chat-height", String(chatHeight));
+  });
+}
+
+async function requestTutor({ mode, message, history }) {
+  const response = await fetch("/chat", { 
+    method: "POST", headers: { "Content-Type": "application/json" }, 
+    body: JSON.stringify({ subject: state.subject, level: state.level, mode, message, history }) 
+  });
+  const result = await response.json(); 
+  if (!response.ok || result.error) throw new Error(result.error || "Request failed"); 
+  return result;
+}
+
+// --- INIT HOME ---
+function initHome() {
+  saveState();
+  renderSavedCourses();
+
+  $("#saved-course-list").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-course-action]");
+    if (!button) return;
+
+    const courseId = button.dataset.courseId;
+    if (button.dataset.courseAction === "open") {
+      const course = getSavedCourses().find((savedCourse) => savedCourse.courseId === courseId);
+      if (!course) return;
+      state = { ...course, busy: false };
+      saveState();
+      window.location.assign("/roadmap.html");
+      return;
+    }
+
+    if (button.dataset.courseAction === "remove") {
+      const remainingCourses = getSavedCourses().filter((course) => course.courseId !== courseId);
+      localStorage.setItem(COURSES_KEY, JSON.stringify(remainingCourses));
+      if (state.courseId === courseId) {
+        state = { ...state, courseId: null, topic: "", steps: [], activeStep: 0, history: [], hintCount: 1, busy: false };
+        saveState();
+        window.location.reload();
+        return;
+      }
+      renderSavedCourses();
+    }
+  });
+
+  if (state.topic && state.steps.length > 0) {
+    const percent = Math.round(((state.activeStep) / state.steps.length) * 100);
+    $("#active-course-card").style.display = "block";
+    $("#empty-course-card").style.display = "none";
+    $("#active-course-title").textContent = state.topic;
+    $("#active-course-percent").textContent = `${percent}%`;
+    $("#active-course-progress").style.width = `${percent}%`;
+    $("#active-course-step").textContent = `Currently on Step ${state.activeStep + 1} of ${state.steps.length}`;
+    $("#resume-btn").addEventListener("click", () => window.location.assign("/roadmap.html"));
+  }
+
+  $("#start-learning").addEventListener("click", async () => {
+    const topic = $("#topic").value.trim(); 
+    if (!topic) { $("#home-status").textContent = "Please enter a topic."; return; }
+    
+    saveState();
+    state = { ...state, courseId: null, subject: $("#subject-select").value, level: $("#class-level").value, topic, steps: [], activeStep: 0, history: [], hintCount: 1 };
+    $("#home-status").textContent = "Generating Lesson Plan..."; $("#start-learning").disabled = true;
+    
+    try {
+      const res = await requestTutor({ mode: "roadmap", message: topic, history: [] });
+      
+      // FIXED: Safely extract steps without breaking markdown asterisks
+      const rawLines = res.reply.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const extractedSteps = [];
+      
+      for (const line of rawLines) {
+        // Only match lines that start with a number (1.) or bullet (- or *)
+        const match = line.match(/^(?:\d+[.)]|[-*])\s+(.*)$/);
+        if (match) {
+          extractedSteps.push(match[1]); // Keep the content exactly as is
+        }
+      }
+
+      // If we found at least 3 valid steps, use them. Otherwise, fallback to the raw lines.
+      if (extractedSteps.length >= 3) {
+        state.steps = extractedSteps.slice(0, 5);
+      } else {
+        state.steps = rawLines.slice(0, 5);
+      }
+
+      saveState(); 
+      window.location.assign("/roadmap.html");
+    } catch (e) { 
+      $("#home-status").textContent = "Error: " + e.message; 
+      $("#start-learning").disabled = false; 
+    }
+  });
+}
+
+// --- INIT ROADMAP ---
+async function initRoadmap() {
+  if (!state.topic || state.steps.length === 0) { 
+    $("#roadmap-empty").style.display = "block"; $("#roadmap-content").style.display = "none"; return; 
+  }
+  
+  $("#roadmap-empty").style.display = "none"; $("#roadmap-content").style.display = "block";
+  $("#roadmap-title").textContent = `Syllabus: ${state.topic}`; 
+  const stepList = $("#step-list"); stepList.innerHTML = "";
+  
+  state.steps.forEach((step, index) => {
+    const isCompleted = index < state.activeStep;
+    const isActive = index === state.activeStep;
+    
+    const li = document.createElement("li"); 
+    li.className = `step-item ${isActive ? 'active' : ''}`; 
+    if (isCompleted) li.style.opacity = "0.6";
+    
+    const icon = document.createElement("div"); 
+    icon.className = "step-icon"; 
+    icon.textContent = isCompleted ? "✓" : index + 1;
+    
+    const text = document.createElement("div"); 
+    text.className = "step-text markdown-body"; 
+    renderMarkdown(text, step); // Uses marked.js
+    
+    li.append(icon, text);
+    li.addEventListener("click", () => { 
+      if(!isCompleted) { 
+        state.activeStep = index; 
+        saveState(); 
+        window.location.reload(); 
+      } 
+    }); 
+    stepList.append(li);
+  });
+
+  // Drill Logic
+  $("#mark-complete-btn").addEventListener("click", () => {
+    $("#drill-modal").style.display = "flex";
+    $("#drill-questions").innerHTML = "<p style='text-align:center; color: var(--muted);'>Generating drill... (Max 15s)</p>";
+    $("#drill-result").style.display = "none";
+    $("#submit-drill-btn").style.display = "none";
+    
+    const currentStepText = state.steps[state.activeStep];
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+    fetch('/drill', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ step: currentStepText, subject: state.subject }),
+      signal: controller.signal
+    })
+    .then(r => {
+      clearTimeout(timeoutId);
+      if (!r.ok) throw new Error("Server error");
+      return r.json();
+    })
+    .then(questions => {
+      $("#drill-questions").innerHTML = "";
+      if (!Array.isArray(questions) || questions.length === 0) {
+        $("#drill-questions").innerHTML = "<p style='color: #EF4444;'>Failed to load questions. Please try again.</p>";
+        return;
+      }
+
+      questions.forEach((q, i) => {
+        const qDiv = document.createElement("div");
+        qDiv.innerHTML = `<p style="font-weight: 600; font-size: 16px; margin-bottom: 12px;">${i+1}. ${q.question}</p>`;
+        const optsDiv = document.createElement("div");
+        optsDiv.style.cssText = "display: flex; flex-direction: column; gap: 10px;";
+        q.options.forEach(opt => {
+          const label = document.createElement("label");
+          label.style.cssText = "display: flex; align-items: center; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 8px; font-size: 15px; cursor: pointer; background: var(--bg);";
+          label.innerHTML = `<input type="radio" name="q${i}" value="${opt}" required> ${opt}`;
+          optsDiv.appendChild(label);
+        });
+        qDiv.appendChild(optsDiv);
+        qDiv.dataset.answer = q.answer.trim(); 
+        $("#drill-questions").appendChild(qDiv);
+      });
+
+      $("#submit-drill-btn").style.display = "block";
+      $("#submit-drill-btn").textContent = "Submit Answers";
+      
+      $("#submit-drill-btn").onclick = () => {
+        let correct = 0;
+        let allSelected = true;
+        const qDivs = document.querySelectorAll("#drill-questions > div");
+        
+        qDivs.forEach((div, i) => {
+          const selected = document.querySelector(`input[name="q${i}"]:checked`);
+          if (!selected) allSelected = false;
+          if (selected && selected.value.trim() === div.dataset.answer) correct++;
+        });
+        
+        $("#drill-result").style.display = "block";
+        
+        if (!allSelected) {
+          $("#drill-result").innerHTML = `<span style="color: #EF4444;">Please answer all questions.</span>`;
+          return;
+        }
+
+        if (correct === qDivs.length) {
+          $("#drill-result").innerHTML = `<span style="color: var(--primary);">🎉 Perfect! You got ${correct}/${qDivs.length}.</span>`;
+          $("#submit-drill-btn").textContent = "Continue to Next Step →";
+          $("#submit-drill-btn").onclick = () => {
+            if (state.activeStep < state.steps.length - 1) {
+              state.activeStep++; saveState(); window.location.reload();
+            } else {
+              alert("Congratulations! You've completed the entire course.");
+              state.topic = ""; state.steps = []; state.activeStep = 0; state.history = []; saveState(); window.location.assign("/");
+            }
+          };
+        } else {
+          $("#drill-result").innerHTML = `<span style="color: #EF4444;">You got ${correct}/${qDivs.length}. You must pass to proceed.</span>`;
+          $("#submit-drill-btn").textContent = "Review with AI Tutor";
+          $("#submit-drill-btn").style.background = "var(--primary)";
+          
+          $("#submit-drill-btn").onclick = () => {
+            state.history.push({ 
+              role: "user", 
+              content: `I just failed the drill for the step: "${state.steps[state.activeStep]}". Can you please explain this specific concept to me again in simpler terms?` 
+            });
+            saveState();
+            window.location.assign("/tutor.html");
+          };
+        }
+      };
+    })
+    .catch(err => {
+      clearTimeout(timeoutId);
+      $("#drill-questions").innerHTML = `<p style="color: #EF4444; text-align: center;">Error: The AI took too long to respond. Please refresh and try again.</p>`;
+    });
+  });
+
+  // Resources
+  try {
+    $("#resource-list").innerHTML = "<p style='font-size:14px; color:var(--muted);'>Searching Google for links...</p>";
+    const res = await fetch(`/resources?subject=${state.subject}&level=${state.level}&topic=${encodeURIComponent(state.topic)}`);
+    const resources = await res.json();
+    const list = $("#resource-list"); list.innerHTML = "";
+    
+    if (Array.isArray(resources) && resources.length > 0) {
+      resources.forEach(r => {
+        const a = document.createElement("a");
+        a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+        a.className = "resource-link";
+        a.innerHTML = `<strong>${r.title}</strong><span>${r.url}</span>`;
+        list.appendChild(a);
+      });
+    } else {
+      list.innerHTML = "<p style='font-size:14px; color:var(--muted);'>No specific links found for this topic.</p>";
+    }
+  } catch (e) {
+    $("#resource-list").innerHTML = "<p style='font-size:14px; color:#EF4444;'>Could not load resources.</p>";
+  }
+
+  $("#start-tutor").addEventListener("click", () => {
+    if (state.history.length === 0) state.pendingQuizStart = true;
+    saveState(); window.location.assign("/tutor.html");
+  });
+}
+
+// --- INIT TUTOR ---
+function addMessage(role, text, sources = []) { 
+  const chatLog = $("#chat-log"); 
+  const row = document.createElement("div"); 
+  row.className = `message ${role}`; 
+  
+  const bubble = document.createElement("div");
+  bubble.className = "chat-bubble"; 
+  renderMarkdown(bubble, text); 
+  row.append(bubble);
+
+  if (sources && sources.length > 0) {
+    const sourceContainer = document.createElement("div");
+    sourceContainer.style.cssText = "margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px;";
+    const label = document.createElement("span");
+    label.style.cssText = "font-size: 12px; color: var(--muted); width: 100%; font-weight: 600;";
+    label.textContent = "Sources:";
+    sourceContainer.appendChild(label);
+    
+    sources.forEach(s => {
+      const link = document.createElement("a");
+      link.href = s.url; link.target = "_blank"; link.rel = "noopener noreferrer";
+      link.textContent = s.title;
+      link.style.cssText = "font-size: 12px; color: var(--primary); text-decoration: none; background: var(--primary-light); padding: 6px 12px; border-radius: 20px; font-weight: 500; border: 1px solid #E0E7FF;";
+      sourceContainer.appendChild(link);
+    });
+    row.appendChild(sourceContainer);
+  }
+  
+  chatLog.append(row); chatLog.scrollTop = chatLog.scrollHeight; 
+}
+
+async function initTutor() {
+  initTutorSidebarResizer();
+  initTutorChatResizer();
+  initTutorChatHeightResizer();
+  state.busy = false; 
+  if (!state.topic) { window.location.assign("/"); return; }
+  
+  const chatLog = $("#chat-log"), answerInput = $("#answer-input"), sendAnswer = $("#send-answer"), anotherHint = $("#another-hint"), chatProgress = $("#chat-progress"), chatStatus = $("#chat-status");
+  
+  if (state.history.length > 0) {
+    state.history.forEach(msg => addMessage(msg.role === 'user' ? 'user' : 'tutor', msg.content));
+    const lastMsg = state.history[state.history.length - 1];
+    if (lastMsg && lastMsg.role === 'user' && lastMsg.content.includes("failed the drill")) {
+      const msgToSend = lastMsg.content;
+      state.history.pop(); 
+      sendChat(msgToSend, "chat", false); 
+    }
+  } else {
+    addMessage("tutor", `Hello! I'm ready to help you with **${state.topic}**. Let's start with this step: *"${state.steps[state.activeStep]}"*. What do you already know about it?`);
+  }
+  
+  answerInput.disabled = false; sendAnswer.disabled = false; if ($("#check-attempt")) $("#check-attempt").disabled = false; 
+  
+  const updateHints = () => {
+    chatProgress.innerHTML = ""; 
+    for (let i = 0; i < 4; i++) { 
+      const span = document.createElement("span"); 
+      if (i < state.hintCount) span.style.background = "var(--primary)"; 
+      else span.style.background = "var(--line)";
+      span.style.height = "6px"; span.style.flex = "1"; span.style.borderRadius = "10px";
+      chatProgress.append(span); 
+    }
+    anotherHint.disabled = state.hintCount >= 4 || state.busy;
+  };
+  updateHints();
+  
+  $("#answer-form").addEventListener("submit", (e) => { e.preventDefault(); sendChat(answerInput.value, "chat"); });
+  if ($("#check-attempt")) $("#check-attempt").addEventListener("click", () => { if(!answerInput.value.trim()) return; sendChat(answerInput.value, "review_attempt"); });
+  anotherHint.addEventListener("click", async () => { 
+    if (state.hintCount >= 4) return;
+    const lastAiMessage = state.history.filter(m => m.role === 'assistant').slice(-1)[0]?.content || state.steps[state.activeStep];
+    const gotHint = await sendChat(`I need a hint for: "${lastAiMessage.substring(0, 100)}..."`, "hint_ladder", true); 
+    if (gotHint) { state.hintCount++; updateHints(); saveState(); }
+  });
+}
+
+async function sendChat(message, mode, showUser = true) {
+  if (!message || !message.trim() || state.busy) return; 
+  if (showUser) addMessage("user", message); 
+  state.busy = true; 
+  $("#send-answer").disabled = true; $("#another-hint").disabled = true; 
+  $("#chat-status").innerHTML = "<span style='color:var(--primary); font-weight: 600;'>Typing...</span>"; 
+  $("#answer-input").value = "";
+  
+  try { 
+    const activeStepContext = state.steps[state.activeStep] || state.topic;
+    const res = await requestTutor({ mode, message: `[Current Lesson Step: ${activeStepContext}]\n\nStudent says: ${message}`, history: state.history }); 
+    if (!res.reply) throw new Error("Empty response");
+    addMessage("tutor", res.reply, res.sources); 
+    state.history.push({ role: "user", content: message }, { role: "assistant", content: res.reply }); 
+    saveState(); 
+    return true;
+  } catch (e) { 
+    addMessage("error", "Error: " + e.message); 
+    return false; 
+  } finally { 
+    state.busy = false; 
+    $("#send-answer").disabled = false; 
+    $("#chat-status").textContent = ""; 
+    if ($("#another-hint")) $("#another-hint").disabled = state.hintCount >= 4; 
+  }
+}
+
+function initMobileNav() {
+  const sidebar = $(".sidebar");
+  const toggle = $("#mobile-nav-toggle");
+  if (!sidebar || !toggle) return;
+
+  const setOpen = (open) => {
+    sidebar.classList.toggle("is-open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
+  };
+
+  toggle.addEventListener("click", () => {
+    setOpen(toggle.getAttribute("aria-expanded") !== "true");
+  });
+  sidebar.querySelectorAll(".nav-item").forEach((link) => {
+    link.addEventListener("click", () => setOpen(false));
+  });
+  document.addEventListener("click", (event) => {
+    if (!sidebar.contains(event.target)) setOpen(false);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && toggle.getAttribute("aria-expanded") === "true") {
+      setOpen(false);
+      toggle.focus();
+    }
+  });
+}
+
+initMobileNav();
+if (page === "home") initHome(); 
+if (page === "roadmap") initRoadmap(); 
+if (page === "tutor") initTutor();

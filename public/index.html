@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard | Study Guide</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body data-page="home">
+  <div class="app">
+    
+    <aside class="sidebar">
+      <button id="mobile-nav-toggle" class="mobile-nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="primary-navigation">
+        <span aria-hidden="true">☰</span>
+      </button>
+      <a href="/" class="brand">🎓 <span>StudyGuide</span></a>
+      <nav id="primary-navigation" class="nav-menu">
+        <a href="/" class="nav-item active"><span class="nav-icon">🏠</span> <span>Dashboard</span></a>
+        <a href="/roadmap.html" class="nav-item"><span class="nav-icon">📚</span> <span>My Syllabus</span></a>
+        <a href="/tutor.html" class="nav-item"><span class="nav-icon">💬</span> <span>AI Tutor</span></a>
+      </nav>
+    </aside>
+
+    <main class="main-content">
+      
+      <div class="hero-banner">
+        <div>
+          <h1>Welcome back, learner!</h1>
+          <p>Ready to continue learning and master something new today?</p>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        
+        <!-- Active Course -->
+        <div>
+          <h2 style="font-size: 20px; font-weight: 800; margin-bottom: 20px; color: var(--ink);">Your Active Course</h2>
+          
+          <div id="active-course-card" class="card active-course-card" style="display: none;">
+            <div class="course-header">
+              <div>
+                <span style="font-size: 12px; font-weight: 800; color: var(--primary); text-transform: uppercase; letter-spacing: 1px;">In Progress</span>
+                <h2 id="active-course-title" style="font-size: 26px; margin: 8px 0 0; line-height: 1.2; font-weight: 800;">Course Name</h2>
+              </div>
+              <div class="course-percent" id="active-course-percent">0%</div>
+            </div>
+            
+            <div class="progress-track">
+              <div id="active-course-progress" class="progress-fill"></div>
+            </div>
+            
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 32px;">
+              <span id="active-course-step" style="font-size: 15px; color: var(--muted); font-weight: 600;">Step 1 of 5</span>
+              <button id="resume-btn" class="btn btn-primary" style="width: auto; padding: 0 32px;">Resume Learning</button>
+            </div>
+          </div>
+
+          <div id="empty-course-card" class="card" style="text-align: center; padding: 60px 20px; border: 2px dashed var(--line); background: transparent; box-shadow: none;">
+            <div style="font-size: 48px; margin-bottom: 16px;">📚</div>
+            <h3 style="font-size: 20px; margin-bottom: 8px; font-weight: 800;">No Active Course</h3>
+            <p style="color: var(--muted); font-size: 15px;">Generate a new lesson plan on the right to get started.</p>
+          </div>
+        </div>
+
+        <!-- Generate New Lesson -->
+        <div>
+          <h2 style="font-size: 20px; font-weight: 800; margin-bottom: 20px; color: var(--ink);">Create New Lesson</h2>
+          <div class="card">
+            <div class="field">
+              <label>Subject</label>
+              <select id="subject-select">
+                <option value="computer_studies">Computer Studies</option>
+                <option value="english">English Language</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Class Level</label>
+              <select id="class-level">
+                <option>JSS1</option><option>JSS2</option><option>JSS3</option>
+                <option>SSS1</option><option>SSS2</option><option>SSS3</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Topic</label>
+              <input id="topic" placeholder="e.g. Spreadsheet formulas">
+            </div>
+            <button id="start-learning" class="btn btn-primary">Generate AI Lesson Plan</button>
+            <div id="home-status" style="margin-top: 16px; font-size: 14px; color: #EF4444; text-align: center; font-weight: 600;"></div>
+          </div>
+        </div>
+
+      </div>
+
+      <section class="course-library" aria-labelledby="course-library-title">
+        <div class="course-library-header">
+          <div>
+            <p class="course-library-eyebrow">YOUR LIBRARY</p>
+            <h2 id="course-library-title">Saved lessons</h2>
+          </div>
+          <span id="course-library-count" class="course-library-count">0 lessons</span>
+        </div>
+        <div id="saved-course-list" class="saved-course-list">
+          <p class="course-library-empty">Your generated lessons will appear here so you can return to them later.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Syllabus | Study Guide</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body data-page="roadmap">
+  <div class="app">
+    
+    <aside class="sidebar">
+      <button id="mobile-nav-toggle" class="mobile-nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="primary-navigation">
+        <span aria-hidden="true">☰</span>
+      </button>
+      <a href="/" class="brand">🎓 <span>StudyGuide</span></a>
+      <nav id="primary-navigation" class="nav-menu">
+        <a href="/" class="nav-item"><span class="nav-icon">🏠</span> <span>Dashboard</span></a>
+        <a href="/roadmap.html" class="nav-item active"><span class="nav-icon">📚</span> <span>My Syllabus</span></a>
+        <a href="/tutor.html" class="nav-item"><span class="nav-icon">💬</span> <span>AI Tutor</span></a>
+      </nav>
+    </aside>
+
+    <main class="main-content">
+      
+      <!-- Empty State -->
+      <div id="roadmap-empty" style="display: none; text-align: center; padding: 100px 20px;">
+        <div style="font-size: 64px; margin-bottom: 24px;">📚</div>
+        <h1 class="page-title">No Active Course</h1>
+        <p class="page-subtitle">Go to the Dashboard to generate a lesson plan first.</p>
+        <a href="/" class="btn btn-primary" style="width: auto; padding: 0 32px;">Go to Dashboard</a>
+      </div>
+
+      <!-- Content -->
+      <div id="roadmap-content" style="display: none;">
+        <h1 class="page-title" id="roadmap-title">Course Syllabus</h1>
+        <p class="page-subtitle">Complete each step and pass the drill to unlock the next.</p>
+        
+        <div class="roadmap-layout">
+          
+          <!-- Left: Steps & Actions -->
+          <div>
+            <section id="roadmap-card">
+              <ol id="step-list" class="step-list"></ol>
+            </section>
+            <div id="step-actions" style="margin-top: 24px; display: flex; gap: 16px;">
+              <button id="mark-complete-btn" class="btn btn-primary" style="font-size: 16px; flex: 2;">Take Step Drill ⚡</button>
+              <button id="start-tutor" class="btn btn-outline" style="font-size: 16px; flex: 1; border-width: 2px;">Ask Tutor 💬</button>
+            </div>
+          </div>
+
+          <!-- Right: Sticky Resources Widget -->
+          <div class="resources-card">
+            <h2 style="font-size: 18px; font-weight: 800; margin-bottom: 20px; color: var(--ink); display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 24px;">🔗</span> Resources
+            </h2>
+            <div id="resource-list">
+              <p style="font-size: 14px; color: var(--muted);">Finding links...</p>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </main>
+
+    <!-- Drill Modal -->
+    <div id="drill-modal">
+      <div class="modal-content">
+        <h2 style="margin: 0 0 8px; font-size: 28px; font-weight: 800; color: var(--primary);">⚡ Quick Drill</h2>
+        <p style="font-size: 16px; color: var(--muted); margin-bottom: 32px;">Answer correctly to unlock the next step.</p>
+        
+        <div id="drill-questions" style="display: flex; flex-direction: column; gap: 32px; margin-bottom: 32px;"></div>
+        
+        <button id="submit-drill-btn" class="btn btn-primary" style="font-size: 16px;">Submit Answers</button>
+        <div id="drill-result" style="display: none; text-align: center; margin-top: 20px; font-weight: 600; font-size: 16px;"></div>
+      </div>
+    </div>
+
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

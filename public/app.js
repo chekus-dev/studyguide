@@ -439,6 +439,7 @@ async function initRoadmap() {
   $("#roadmap-empty").style.display = "none"; $("#roadmap-content").style.display = "block";
   const courseLevel = state.level || "Class level not set";
   $("#roadmap-context").textContent = `${getSubjectLabel(state.subject)} · ${courseLevel} · ${state.topic}`;
+  $("#roadmap-youtube-query").value = `${state.topic} ${getSubjectLabel(state.subject)} ${courseLevel} lesson`;
   const completedSteps = Math.min(state.steps.length, Math.max(0, state.activeStep));
   const roadmapPercent = Math.round((completedSteps / state.steps.length) * 100);
   $("#roadmap-progress-label").textContent = `${completedSteps} of ${state.steps.length} steps complete`;

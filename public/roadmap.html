@@ -69,6 +69,14 @@
             <div id="resource-list">
               <p style="font-size: 14px; color: var(--muted);">Finding links...</p>
             </div>
+            <form class="youtube-search-form" action="https://www.youtube.com/results" method="get" target="_blank" rel="noopener noreferrer">
+              <label for="roadmap-youtube-query">Search YouTube videos for this lesson</label>
+              <div class="youtube-search-controls">
+                <input id="roadmap-youtube-query" type="search" name="search_query" maxlength="150" required>
+                <button class="btn btn-primary" type="submit">Search</button>
+              </div>
+              <p>Results open on YouTube in a new tab.</p>
+            </form>
           </div>
 
         </div>

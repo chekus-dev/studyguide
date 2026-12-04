@@ -959,6 +959,14 @@ body[data-page="tutor"] .sidebar.is-compact .nav-item { justify-content: center;
   .review-actions .btn { width: 100%; }
 }
 
+.youtube-search-form { margin-top: 8px; padding-top: 14px; border-top: 1px solid #f0f1f6; }
+.youtube-search-form > label { display: block; margin-bottom: 8px; color: var(--ink); font-size: 12px; font-weight: 800; }
+.youtube-search-controls { display: flex; gap: 8px; }
+.youtube-search-controls input { width: 100%; min-width: 0; min-height: 46px; padding: 10px 12px; border: 1px solid #dfe3ee; border-radius: 12px; background: #fbfcff; color: var(--ink); font-size: 12px; }
+.youtube-search-controls input:focus { outline: none; border-color: var(--primary); background: #fff; box-shadow: 0 0 0 4px rgba(79,70,229,.09); }
+.youtube-search-controls input::placeholder { color: #a3aabd; }
+.youtube-search-controls .btn { min-height: 46px; padding: 0 13px; font-size: 12px; }
+.youtube-search-form > p { margin: 7px 0 0; color: var(--muted); font-size: 10px; }
 @media print {
   body { background: #FFFFFF; color: #222222; }
   .sidebar,

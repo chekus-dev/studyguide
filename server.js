@@ -17,7 +17,19 @@ Respond only with the requested final answer. When teaching, give a concise expl
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+function readApiKeyList(listVariable, legacyVariable) {
+  return [...new Set(
+    [process.env[listVariable], process.env[legacyVariable]]
+      .flatMap((value) => String(value || "").split(","))
+      .map((key) => key.trim())
+      .filter(Boolean)
+  )];
+}
+
+const GEMINI_API_KEYS = readApiKeyList("GEMINI_API_KEYS", "GEMINI_API_KEY");
+const DEEPSEEK_API_KEYS = readApiKeyList("DEEPSEEK_API_KEYS", "DEEPSEEK_API_KEY");
+const DEEPGRAM_API_KEYS = readApiKeyList("DEEPGRAM_API_KEYS", "DEEPGRAM_API_KEY");
+const geminiClients = GEMINI_API_KEYS.map((key) => new GoogleGenerativeAI(key));
 
 let MODEL_POOL = ['gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-pro'];
 
@@ -45,27 +57,106 @@ function getSubjectName(subject) {
 }
 
 async function fetchAvailableModels() {
-  try {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${process.env.GEMINI_API_KEY}`);
-    const data = await response.json();
-    const textModels = data.models
-      .filter(m => m.supportedGenerationMethods?.includes('generateContent'))
-      .map(m => m.name.replace('models/', ''))
-      .filter(name => !name.includes('tts') && !name.includes('image') && !name.includes('customtools') && !name.includes('banana') && !name.includes('lyria'));
+  let lastError = null;
+  for (const apiKey of GEMINI_API_KEYS) {
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
+      if (!response.ok) throw new Error(`Gemini model lookup failed (${response.status})`);
+      const data = await response.json();
+      const textModels = data.models
+        .filter(m => m.supportedGenerationMethods?.includes('generateContent'))
+        .map(m => m.name.replace('models/', ''))
+        .filter(name => !name.includes('tts') && !name.includes('image') && !name.includes('customtools') && !name.includes('banana') && !name.includes('lyria'));
 
-    if (textModels.length > 0) {
-      MODEL_POOL = textModels.sort((a, b) => {
-        const score = (name) => name.includes('flash') ? 3 : name.includes('pro') ? 2 : 1;
-        return score(b) - score(a);
-      });
+      if (textModels.length > 0) {
+        MODEL_POOL = textModels.sort((a, b) => {
+          const score = (name) => name.includes('flash') ? 3 : name.includes('pro') ? 2 : 1;
+          return score(b) - score(a);
+        });
+        return;
+      }
+    } catch (error) {
+      lastError = error;
     }
-  } catch (error) {
-    console.log("Using fallback models.");
   }
+  if (lastError) console.error("Could not load Gemini models; using default model names:", lastError);
 }
 fetchAvailableModels();
 
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+async function generateWithDeepSeek(messages, jsonOutput = false, apiKey) {
+  if (!apiKey) {
+    throw new Error("No DeepSeek API key was supplied");
+  }
+
+  const response = await fetch("https://api.deepseek.com/chat/completions", {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${apiKey}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      model: "deepseek-flash",
+      messages,
+      thinking: { type: "disabled" },
+      ...(jsonOutput ? { response_format: { type: "json_object" } } : {})
+    }),
+    signal: AbortSignal.timeout(30000)
+  });
+
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error(`DeepSeek returned an invalid response (${response.status})`);
+  }
+  if (!response.ok) {
+    throw new Error(`DeepSeek API error (${response.status}): ${result.error?.message || response.statusText}`);
+  }
+
+  const content = result.choices?.[0]?.message?.content;
+  if (typeof content !== "string" || !content.trim()) {
+    throw new Error("DeepSeek returned an empty response");
+  }
+  return content.trim();
+}
+
+function createTutorMessage(mode, message, subject, level) {
+  let finalMessage = message;
+  if (mode === "recall_quiz") {
+    finalMessage = `Start a short quiz about "${message}". Ask one question and wait for the student's response.`;
+  }
+  if (mode === "review_attempt") {
+    finalMessage = `[SYSTEM: This is a compulsory assessment of the student's submitted work.
+    Assess the attempt against the current lesson step.
+    Do not give the complete answer.
+    Set passed to true only if the attempt demonstrates correct understanding; otherwise false.
+    Give concise student-facing feedback in feedback.
+    Student attempt: "${message}"]`;
+  }
+  if (mode === "hint_ladder") {
+    finalMessage = `The student is stuck on "${message}". Give one short, useful hint.`;
+  }
+  return `[CONTEXT: Subject: ${getSubjectName(subject)}. Class level: ${level || "student"}.]
+${finalMessage}`;
+}
+
+function normalizeTutorResponse(parsed, reviewMode, sources = []) {
+  if (reviewMode) {
+    if (typeof parsed.passed !== "boolean" || typeof parsed.feedback !== "string") {
+      throw new Error("Review result has an invalid shape");
+    }
+    return { passed: parsed.passed, reply: parsed.feedback, sources };
+  }
+  if (typeof parsed.answer !== "string" || !parsed.answer.trim()) {
+    throw new Error("Tutor response has an invalid shape");
+  }
+  if (/^\s*(?:[-*]\s*)?(?:topic|requirement\s*\d+|persona|constraint|analysis|planning|internal reasoning)\s*:/im.test(parsed.answer)) {
+    throw new Error("Tutor response contained internal notes");
+  }
+  return { reply: parsed.answer.trim(), sources };
+}
 
 function extractGroundingSources(groundingMetadata) {
   if (!groundingMetadata || !groundingMetadata.groundingChunks) return [];
@@ -114,10 +205,12 @@ function extractRoadmapSteps(text) {
 
 async function generateWithFallback(mode, message, subject, level, history) {
   let lastError = null;
-  for (let i = 0; i < MODEL_POOL.length; i++) {
-    const modelName = MODEL_POOL[i];
+  const geminiAttempts = geminiClients.flatMap((geminiClient) =>
+    MODEL_POOL.map((modelName) => ({ geminiClient, modelName }))
+  );
+  for (const { geminiClient, modelName } of geminiAttempts) {
     try {
-      const model = genAI.getGenerativeModel({
+      const model = geminiClient.getGenerativeModel({
         model: modelName,
         tools: [{ googleSearch: {} }],
         systemInstruction: TUTOR_SYSTEM_INSTRUCTION
@@ -166,48 +259,59 @@ async function generateWithFallback(mode, message, subject, level, history) {
         }
       });
 
-      let finalMessage = message;
-      if (mode === 'recall_quiz') finalMessage = `Start a short quiz about "${message}". Ask one question and wait for the student's response.`;
-      if (mode === 'review_attempt') finalMessage = `[SYSTEM: This is a compulsory assessment of the student's submitted work.
-      Assess the attempt against the current lesson step.
-      Do not give the complete answer.
-      Set passed to true only if the attempt demonstrates correct understanding; otherwise false.
-      Give concise student-facing feedback in feedback.
-      Student attempt: "${message}"]`;
-      if (mode === 'hint_ladder') finalMessage = `The student is stuck on "${message}". Give one short, useful hint.`;
-      const subjectName = getSubjectName(subject);
-      finalMessage = `[CONTEXT: Subject: ${subjectName}. Class level: ${level || "student"}.]
-${finalMessage}`;
+      const finalMessage = createTutorMessage(mode, message, subject, level);
 
       const result = await chat.sendMessage(finalMessage);
       const parsed = JSON.parse(result.response.text());
-      if (reviewMode) {
-        const review = parsed;
-        if (typeof review.passed !== 'boolean' || typeof review.feedback !== 'string') {
-          throw new Error("Review result has an invalid shape");
-        }
-        return {
-          passed: review.passed,
-          reply: review.feedback,
-          sources: extractGroundingSources(result.response.candidates[0].groundingMetadata)
-        };
-      }
-      if (typeof parsed.answer !== 'string' || !parsed.answer.trim()) {
-        throw new Error("Tutor response has an invalid shape");
-      }
-      if (/^\s*(?:[-*]\s*)?(?:topic|requirement\s*\d+|persona|constraint|analysis|planning|internal reasoning)\s*:/im.test(parsed.answer)) {
-        throw new Error("Tutor response contained internal notes");
-      }
-      return {
-        reply: parsed.answer.trim(),
-        sources: extractGroundingSources(result.response.candidates[0].groundingMetadata)
-      };
+      return normalizeTutorResponse(
+        parsed,
+        reviewMode,
+        extractGroundingSources(result.response.candidates[0].groundingMetadata)
+      );
     } catch (error) {
       lastError = error;
       if (error.message.includes('429') || error.message.includes('503')) await delay(1000);
     }
   }
-  throw new Error("All models failed.");
+
+  for (const apiKey of DEEPSEEK_API_KEYS) {
+    try {
+      if (mode === "roadmap") {
+        const subjectName = getSubjectName(subject);
+        const prompt = `Create a short learning path for the topic "${message}" in ${subjectName} for a ${level || "student"}.
+        Keep every step specific to ${subjectName}. Return only exactly five numbered practical steps, with no introduction, analysis, planning, or other text.`;
+        const text = await generateWithDeepSeek([
+          { role: "system", content: "Create concise, age-appropriate school learning paths. Do not include internal reasoning." },
+          { role: "user", content: prompt }
+        ], false, apiKey);
+        const steps = extractRoadmapSteps(text);
+        if (steps.length !== 5) throw new Error("Generated roadmap did not contain exactly five numbered steps");
+        return {
+          reply: steps.map((step, index) => `${index + 1}. ${step}`).join("\n"),
+          sources: []
+        };
+      }
+
+      const reviewMode = mode === "review_attempt";
+      const outputInstruction = reviewMode
+        ? 'Return only a JSON object with "passed" (boolean) and "feedback" (string) fields.'
+        : 'Return only a JSON object with one "answer" (string) field containing the concise final answer.';
+      const messages = [
+        { role: "system", content: `${TUTOR_SYSTEM_INSTRUCTION}\n${outputInstruction}` },
+        ...history.map((msg) => ({
+          role: msg.role === "user" ? "user" : "assistant",
+          content: msg.content
+        })),
+        { role: "user", content: createTutorMessage(mode, message, subject, level) }
+      ];
+      const text = await generateWithDeepSeek(messages, true, apiKey);
+      return normalizeTutorResponse(JSON.parse(text), reviewMode);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  throw lastError || new Error("No AI provider is configured.");
 }
 
 app.post('/chat', async (req, res) => {
@@ -216,8 +320,54 @@ app.post('/chat', async (req, res) => {
     const response = await generateWithFallback(mode, message, subject, level, history);
     res.json(response);
   } catch (error) {
+    console.error("Chat generation failed for all configured providers:", error);
     res.status(503).json({ error: "AI busy. Try again." });
   }
+});
+
+app.post('/transcribe', express.raw({ type: "audio/*", limit: "15mb" }), async (req, res) => {
+  if (DEEPGRAM_API_KEYS.length === 0) {
+    return res.status(503).json({ error: "Voice input is not configured. Add a Deepgram API key to the server environment." });
+  }
+  if (!req.is("audio/*") || !Buffer.isBuffer(req.body) || req.body.length === 0) {
+    return res.status(400).json({ error: "A non-empty audio recording is required." });
+  }
+
+  const url = new URL("https://api.deepgram.com/v1/listen");
+  url.searchParams.set("model", "nova-3");
+  url.searchParams.set("smart_format", "true");
+  let lastError = null;
+
+  for (const apiKey of DEEPGRAM_API_KEYS) {
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Authorization": `Token ${apiKey}`,
+          "Content-Type": req.get("content-type")
+        },
+        body: req.body,
+        signal: AbortSignal.timeout(45000)
+      });
+      let result;
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error(`Deepgram returned an invalid response (${response.status})`);
+      }
+      if (!response.ok) {
+        throw new Error(`Deepgram API error (${response.status}): ${result.err_msg || result.message || response.statusText}`);
+      }
+
+      const transcript = result.results?.channels?.[0]?.alternatives?.[0]?.transcript || "";
+      return res.json({ transcript });
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  console.error("Deepgram transcription failed for all configured keys:", lastError);
+  res.status(502).json({ error: "Voice transcription failed. Please try again." });
 });
 
 function normalizeDrillQuestion(question) {
@@ -265,6 +415,38 @@ function createFallbackDrill(step, subject, previousQuestions) {
   return questions.map((question) => ({ question, options, answer: options[0] }));
 }
 
+function parseDrillQuestions(text, previousQuestionKeys) {
+  const jsonMatch = String(text).match(/\[[\s\S]*\]/);
+  if (!jsonMatch) throw new Error("No JSON found in generated drill");
+
+  const questions = JSON.parse(jsonMatch[0]);
+  if (!Array.isArray(questions)) throw new Error("Generated drill is not an array");
+  const normalized = questions.map((question) => {
+    if (!question || !Array.isArray(question.options)) {
+      throw new Error("Generated drill question has invalid options");
+    }
+    return {
+      question: String(question.question || "").trim(),
+      options: question.options.map((option) => String(option).trim()),
+      answer: String(question.answer || "").trim()
+    };
+  });
+  const questionKeys = normalized.map((question) => normalizeDrillQuestion(question.question));
+  const forbiddenOptions = new Set(["yes", "no", "true", "false", "none of the above", "all of the above", "not applicable"]);
+  const valid = normalized.length === 3
+    && new Set(questionKeys).size === questionKeys.length
+    && questionKeys.every((question) => question && !previousQuestionKeys.has(question))
+    && normalized.every((question) => {
+      if (!question.question || !question.answer || question.options.length !== 4) return false;
+      if (new Set(question.options.map((option) => option.toLowerCase())).size !== 4) return false;
+      if (question.options.some((option) => forbiddenOptions.has(option.toLowerCase()))) return false;
+      return question.options.includes(question.answer);
+    });
+
+  if (!valid) throw new Error("Generated drill failed strict validation");
+  return normalized;
+}
+
 app.post('/drill', async (req, res) => {
   const { step, subject, level } = req.body;
   if (!step || !subject) {
@@ -279,7 +461,6 @@ app.post('/drill', async (req, res) => {
     : [];
   const previousQuestionKeys = new Set(previousQuestions.map(normalizeDrillQuestion));
   const modelName = MODEL_POOL[0] || "gemini-1.5-flash";
-  const model = genAI.getGenerativeModel({ model: modelName });
   const subjectName = getSubjectName(subject);
 
   const prompt = `Create exactly 3 strict, substantive multiple-choice questions for a Nigerian ${level || "student"} taking ${subjectName}.
@@ -300,44 +481,38 @@ app.post('/drill', async (req, res) => {
   - Make distractors specific and plausible, not obviously silly.
   - Keep each question and option concise.`;
 
-  try {
-    const result = await Promise.race([
-      model.generateContent(prompt),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("Drill generation timed out")), 25000))
-    ]);
-    const text = result.response.text();
-    const jsonMatch = text.match(/\[[\s\S]*\]/);
-    if (!jsonMatch) throw new Error("No JSON found");
-
-    const questions = JSON.parse(jsonMatch[0]);
-    const normalized = questions.map((question) => ({
-      question: String(question.question || "").trim(),
-      options: question.options.map((option) => String(option).trim()),
-      answer: String(question.answer || "").trim()
-    }));
-    const questionKeys = normalized.map((question) => normalizeDrillQuestion(question.question));
-
-    const forbiddenOptions = new Set(["yes", "no", "true", "false", "none of the above", "all of the above", "not applicable"]);
-    const valid = normalized.length === 3
-      && new Set(questionKeys).size === questionKeys.length
-      && questionKeys.every((question) => question && !previousQuestionKeys.has(question))
-      && normalized.every((question) => {
-      if (!question.question || !question.answer) return false;
-      if (!Array.isArray(question.options) || question.options.length !== 4) return false;
-      if (new Set(question.options.map((option) => option.toLowerCase())).size !== 4) return false;
-      if (question.options.some((option) => forbiddenOptions.has(option.toLowerCase()))) return false;
-      return question.options.includes(question.answer);
-    });
-
-    if (!valid) throw new Error("Generated drill failed strict validation");
-    res.json(normalized);
-  } catch (error) {
+  let lastError = null;
+  for (const geminiClient of geminiClients) {
     try {
-      res.json(createFallbackDrill(step, subject, previousQuestions));
-    } catch (fallbackError) {
-      console.error("Could not generate a distinct drill:", error, fallbackError);
-      res.status(503).json({ error: "Unable to generate new drill questions. Please try again." });
+      const model = geminiClient.getGenerativeModel({ model: modelName });
+      const result = await Promise.race([
+        model.generateContent(prompt),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("Drill generation timed out")), 25000))
+      ]);
+      return res.json(parseDrillQuestions(result.response.text(), previousQuestionKeys));
+    } catch (error) {
+      lastError = error;
     }
+  }
+
+  for (const apiKey of DEEPSEEK_API_KEYS) {
+    try {
+      const text = await generateWithDeepSeek([
+        { role: "system", content: "Return only the JSON array requested by the user, with no markdown or extra text." },
+        { role: "user", content: prompt }
+      ], false, apiKey);
+      return res.json(parseDrillQuestions(text, previousQuestionKeys));
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  if (lastError) console.error("Drill generation providers failed:", lastError);
+  try {
+    res.json(createFallbackDrill(step, subject, previousQuestions));
+  } catch (fallbackError) {
+    console.error("Could not generate a distinct drill:", fallbackError);
+    res.status(503).json({ error: "Unable to generate new drill questions. Please try again." });
   }
 });
 
@@ -361,47 +536,53 @@ app.get('/resources', async (req, res) => {
   if (!topic) return res.json([]);
   
   const modelName = MODEL_POOL[0] || "gemini-1.5-flash";
+  let lastError = null;
+  for (const geminiClient of geminiClients) {
+    try {
+      const model = geminiClient.getGenerativeModel({ model: modelName, tools: [{ googleSearch: {} }] });
+      const prompt = `Find up to 12 useful, real, direct educational resource pages for a Nigerian school student in ${level || "school"} learning "${topic}" in ${subjectName}.
+      This platform serves school students, not university or professional learners. Keep every resource age-appropriate and suitable for the specified class level.
+      Prefer resources aligned with the Nigerian school curriculum and relevant official curriculum or exam sources where available.
+      Search the web for pages that teach this exact topic, not general homepages or search-result pages.
+      Prioritize school lessons, class notes, practice exercises, and exam preparation suitable for the specified class level.
+      Do not invent URLs; use only actual topic-specific pages found.`;
+      const result = await model.generateContent(prompt);
+      const sources = extractGroundingSources(result.response.candidates[0].groundingMetadata);
 
-  try {
-    const model = genAI.getGenerativeModel({ model: modelName, tools: [{ googleSearch: {} }] });
-    const prompt = `Find up to 12 useful, real, direct educational resource pages for a Nigerian school student in ${level || "school"} learning "${topic}" in ${subjectName}.
-    This platform serves school students, not university or professional learners. Keep every resource age-appropriate and suitable for the specified class level.
-    Prefer resources aligned with the Nigerian school curriculum and relevant official curriculum or exam sources where available.
-    Search the web for pages that teach this exact topic, not general homepages or search-result pages.
-    Prioritize school lessons, class notes, practice exercises, and exam preparation suitable for the specified class level.
-    Do not invent URLs; use only actual topic-specific pages found.`;
-    const result = await model.generateContent(prompt);
-    const sources = extractGroundingSources(result.response.candidates[0].groundingMetadata);
-    
-    const formattedResources = [];
-    const seenUrls = new Set();
-    for (const source of sources) {
-      try {
-        const url = new URL(source.url);
-        if (url.protocol !== "https:" || seenUrls.has(url.href)) continue;
-        if (/\/search(?:\/|[?#])|[?&](?:q|query|search_query)=|\/results(?:\/|[?#])/i.test(url.href)) continue;
-        seenUrls.add(url.href);
-        formattedResources.push({
-          title: source.title || `School resource for ${topic}`,
-          url: url.href,
-          reason: `Web result selected for ${subjectName}, ${level || "school level"}: ${topic}.`
-        });
-        if (formattedResources.length === 12) break;
-      } catch {
-        continue;
+      const formattedResources = [];
+      const seenUrls = new Set();
+      for (const source of sources) {
+        try {
+          const url = new URL(source.url);
+          if (url.protocol !== "https:" || seenUrls.has(url.href)) continue;
+          if (/\/search(?:\/|[?#])|[?&](?:q|query|search_query)=|\/results(?:\/|[?#])/i.test(url.href)) continue;
+          seenUrls.add(url.href);
+          formattedResources.push({
+            title: source.title || `School resource for ${topic}`,
+            url: url.href,
+            reason: `Web result selected for ${subjectName}, ${level || "school level"}: ${topic}.`
+          });
+          if (formattedResources.length === 12) break;
+        } catch {
+          continue;
+        }
       }
-    }
 
-    res.json(formattedResources.length ? formattedResources : [createTopicSearchFallback(subject, level, topic)]);
-  } catch (error) {
-    console.error("Could not retrieve grounded school resources:", error);
-    res.json([createTopicSearchFallback(
-      subject,
-      level,
-      topic,
-      `The resource lookup failed. Search for school-level ${subjectName} "${topic}" in ${level || "your class"}.`
-    )]);
+      return res.json(formattedResources.length
+        ? formattedResources
+        : [createTopicSearchFallback(subject, level, topic)]);
+    } catch (error) {
+      lastError = error;
+    }
   }
+
+  if (lastError) console.error("Could not retrieve grounded school resources:", lastError);
+  res.json([createTopicSearchFallback(
+    subject,
+    level,
+    topic,
+    `The resource lookup failed. Search for school-level ${subjectName} "${topic}" in ${level || "your class"}.`
+  )]);
 });
 
 app.use((req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));

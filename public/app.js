@@ -774,6 +774,8 @@ async function initRoadmap() {
 }
 
 // --- INIT TUTOR ---
+let activeSpeechButton = null;
+
 function addMessage(role, text, sources = []) { 
   const chatLog = $("#chat-log"); 
   const row = document.createElement("div"); 
@@ -790,6 +792,49 @@ function addMessage(role, text, sources = []) {
   bubble.className = "chat-bubble"; 
   renderMarkdown(bubble, text); 
   row.append(bubble);
+
+  if (role === "tutor" || role === "assistant") {
+    const speakButton = document.createElement("button");
+    speakButton.className = "message-speak";
+    speakButton.type = "button";
+    speakButton.textContent = "Read aloud";
+    speakButton.setAttribute("aria-label", "Read tutor response aloud");
+    if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
+      speakButton.disabled = true;
+      speakButton.title = "Read aloud is not supported in this browser.";
+    } else {
+      speakButton.addEventListener("click", () => {
+        if (activeSpeechButton === speakButton) {
+          window.speechSynthesis.cancel();
+          activeSpeechButton = null;
+          speakButton.textContent = "Read aloud";
+          speakButton.setAttribute("aria-label", "Read tutor response aloud");
+          return;
+        }
+
+        if (activeSpeechButton) {
+          activeSpeechButton.textContent = "Read aloud";
+          activeSpeechButton.setAttribute("aria-label", "Read tutor response aloud");
+        }
+        window.speechSynthesis.cancel();
+
+        const utterance = new SpeechSynthesisUtterance(bubble.textContent.trim());
+        activeSpeechButton = speakButton;
+        speakButton.textContent = "Stop audio";
+        speakButton.setAttribute("aria-label", "Stop reading aloud");
+        const resetButton = () => {
+          if (activeSpeechButton !== speakButton) return;
+          activeSpeechButton = null;
+          speakButton.textContent = "Read aloud";
+          speakButton.setAttribute("aria-label", "Read tutor response aloud");
+        };
+        utterance.onend = resetButton;
+        utterance.onerror = resetButton;
+        window.speechSynthesis.speak(utterance);
+      });
+    }
+    row.append(speakButton);
+  }
 
   if (sources && sources.length > 0) {
     const sourceContainer = document.createElement("div");
@@ -816,7 +861,7 @@ async function initTutor() {
   if (!state.topic) { window.location.assign("/"); return; }
   $("#tutor-context").textContent = `${getSubjectLabel(state.subject)} · ${state.level || "Class level not set"}`;
   
-  const chatLog = $("#chat-log"), answerInput = $("#answer-input"), sendAnswer = $("#send-answer"), anotherHint = $("#another-hint"), chatProgress = $("#chat-progress"), chatStatus = $("#chat-status");
+  const chatLog = $("#chat-log"), answerInput = $("#answer-input"), sendAnswer = $("#send-answer"), voiceInput = $("#voice-input"), anotherHint = $("#another-hint"), chatProgress = $("#chat-progress"), chatStatus = $("#chat-status");
   
   if (state.history.length > 0) {
     state.history.forEach(msg => addMessage(msg.role === 'user' ? 'user' : 'tutor', msg.content));
@@ -852,6 +897,106 @@ async function initTutor() {
   updateHints();
   
   $("#answer-form").addEventListener("submit", (e) => { e.preventDefault(); sendChat(answerInput.value, "chat"); });
+  let recorder = null;
+  let mediaStream = null;
+  let recordingChunks = [];
+  let recordingTimeout = null;
+  voiceInput.addEventListener("click", async () => {
+    if (state.busy) return;
+    if (recorder?.state === "recording") {
+      recorder.stop();
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      chatStatus.textContent = "Voice input is not supported in this browser. You can type your question instead.";
+      return;
+    }
+
+    voiceInput.disabled = true;
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = typeof MediaRecorder.isTypeSupported === "function"
+        ? ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((type) => MediaRecorder.isTypeSupported(type))
+        : "";
+      recorder = mimeType ? new MediaRecorder(mediaStream, { mimeType }) : new MediaRecorder(mediaStream);
+      recordingChunks = [];
+      let recordingFailed = false;
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) recordingChunks.push(event.data);
+      };
+      recorder.onerror = () => {
+        recordingFailed = true;
+        chatStatus.textContent = "Microphone recording failed. Please try again.";
+        if (recorder.state === "recording") recorder.stop();
+      };
+      recorder.onstop = async () => {
+        if (recordingTimeout) clearTimeout(recordingTimeout);
+        mediaStream?.getTracks().forEach((track) => track.stop());
+        mediaStream = null;
+        voiceInput.classList.remove("is-recording");
+        voiceInput.setAttribute("aria-label", "Start voice input");
+        voiceInput.title = "Start voice input";
+        voiceInput.disabled = true;
+        sendAnswer.disabled = true;
+
+        if (recordingFailed) {
+          voiceInput.disabled = state.busy;
+          sendAnswer.disabled = state.busy;
+          return;
+        }
+
+        const audio = new Blob(recordingChunks, { type: recorder.mimeType || "audio/webm" });
+        if (!audio.size) {
+          chatStatus.textContent = "No audio was recorded. Please try again.";
+          voiceInput.disabled = state.busy;
+          sendAnswer.disabled = state.busy;
+          return;
+        }
+
+        chatStatus.textContent = "Transcribing your recording...";
+        try {
+          const response = await fetch("/transcribe", {
+            method: "POST",
+            headers: { "Content-Type": audio.type || "audio/webm" },
+            body: audio
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(result.error || "Voice transcription failed. Please try again.");
+          if (typeof result.transcript !== "string") throw new Error("The transcription service returned an invalid response.");
+          if (!result.transcript.trim()) {
+            chatStatus.textContent = "No speech was recognized. Please try again or type your question.";
+            return;
+          }
+          answerInput.value = [answerInput.value.trim(), result.transcript.trim()].filter(Boolean).join(" ");
+          answerInput.focus();
+          chatStatus.textContent = "Transcription added. Review it before sending.";
+        } catch (error) {
+          chatStatus.textContent = error.message || "Voice transcription failed. Please try again.";
+        } finally {
+          voiceInput.disabled = state.busy;
+          sendAnswer.disabled = state.busy;
+        }
+      };
+
+      recorder.start();
+      voiceInput.disabled = false;
+      voiceInput.classList.add("is-recording");
+      voiceInput.setAttribute("aria-label", "Stop voice recording");
+      voiceInput.title = "Stop voice recording";
+      sendAnswer.disabled = true;
+      chatStatus.textContent = "Recording... Select the microphone again to stop.";
+      recordingTimeout = setTimeout(() => {
+        if (recorder?.state === "recording") recorder.stop();
+      }, 60000);
+    } catch (error) {
+      mediaStream?.getTracks().forEach((track) => track.stop());
+      mediaStream = null;
+      voiceInput.disabled = state.busy;
+      chatStatus.textContent = error.name === "NotAllowedError"
+        ? "Allow microphone access in your browser to use voice input."
+        : "Could not start the microphone. Check your browser permissions and try again.";
+    }
+  });
   const suggestions = $("#chat-suggestions");
   if (suggestions) {
     suggestions.addEventListener("click", (event) => {
@@ -876,7 +1021,7 @@ async function sendChat(message, mode, showUser = true) {
   if (!message || !message.trim() || state.busy) return; 
   if (showUser) addMessage("user", message); 
   state.busy = true; 
-  $("#send-answer").disabled = true; $("#another-hint").disabled = true; 
+  $("#send-answer").disabled = true; $("#voice-input").disabled = true; $("#another-hint").disabled = true;
   $("#chat-status").innerHTML = '<span class="typing-indicator"><i></i><i></i><i></i><span>Thinking</span></span>';
   $("#answer-input").value = "";
   
@@ -893,7 +1038,7 @@ async function sendChat(message, mode, showUser = true) {
     return false; 
   } finally { 
     state.busy = false; 
-    $("#send-answer").disabled = false; 
+    $("#send-answer").disabled = false; $("#voice-input").disabled = false;
     $("#chat-status").textContent = ""; 
     if ($("#another-hint")) $("#another-hint").disabled = state.hintCount >= 4; 
   }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dashboard | Study Guide</title>
+  <title>Dashboard | StudyGuide</title>
   <link rel="stylesheet" href="/styles.css">
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 </head>
@@ -17,91 +17,174 @@
       <a href="/" class="brand"><svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5L2 9Z"/><path d="M6 11v5c3.5 2.3 8.5 2.3 12 0v-5M22 9v6"/></svg><span>StudyGuide</span></a>
       <nav id="primary-navigation" class="nav-menu" aria-label="Primary navigation">
         <a href="/" class="nav-item active" aria-current="page"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9M9 21v-7h6v7"/></svg></span><span>Dashboard</span></a>
-        <a href="/roadmap.html" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20M8 7h8M8 11h7"/></svg></span><span>My Syllabus</span></a>
+        <a href="/roadmap.html" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20M8 7h8M8 11h7"/></svg></span><span>My Lessons</span></a>
         <a href="/tutor.html" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/></svg></span><span>AI Tutor</span></a>
+        <a href="/review.html" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h11a2 2 0 0 1 2 2v14H8a3 3 0 0 0-3 3V7a3 3 0 0 1 3-3Z"/><path d="m11 12 2 2 4-4M5 8h3"/></svg></span><span>Review Work</span></a>
+        <a href="/help.html" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.5 1.5c-1.1 1.2-2.1 1.5-2.1 3"/><path d="M12 17.5h.01"/></svg></span><span>Help</span></a>
       </nav>
     </aside>
 
-    <main class="main-content">
-      
-      <div class="hero-banner">
-        <div>
-          <h1>Your learning dashboard</h1>
-          <p>Create AI-generated lesson plans, track your progress, and return to lessons saved on this device.</p>
+    <main class="main-content home-dashboard">
+      <header class="dashboard-topbar">
+        <label class="dashboard-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></svg>
+          <input id="saved-course-search" type="search" aria-label="Search saved lessons by topic, subject, or class" placeholder="Search lessons, subjects, topics...">
+        </label>
+        <div class="dashboard-profile">
+          <span class="profile-class" id="dashboard-class-label">JSS1 learner</span>
+          <span class="profile-avatar" aria-hidden="true">S</span>
+          <span class="profile-copy"><strong>Student</strong><small>StudyGuide learner</small></span>
         </div>
-      </div>
+      </header>
 
-      <div class="dashboard-grid">
-        
-        <!-- Active Course -->
-        <div>
-          <h2 style="font-size: 20px; font-weight: 800; margin-bottom: 20px; color: var(--ink);">Your Active Course</h2>
-          
-          <div id="active-course-card" class="card active-course-card" style="display: none;">
-            <div class="course-header">
+      <section class="dashboard-welcome" aria-labelledby="welcome-title">
+        <p class="dashboard-eyebrow">YOUR SCHOOL LEARNING SPACE</p>
+        <h1 id="welcome-title">Welcome back, learner! <span aria-hidden="true">👋</span></h1>
+        <p>Pick up a lesson, practise a topic, or explore something new today.</p>
+      </section>
+
+      <section class="dashboard-stats" aria-label="Learning overview">
+        <article class="stat-card">
+          <span class="stat-icon stat-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></svg></span>
+          <div><strong id="dashboard-stat-lessons">0</strong><span>Saved Lessons</span><small>On this device</small></div>
+        </article>
+        <article class="stat-card">
+          <span class="stat-icon stat-green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m5 12 4 4L19 6"/><path d="M21 12a9 9 0 1 1-3-6.7"/></svg></span>
+          <div><strong id="dashboard-stat-steps">0</strong><span>Steps Completed</span><small>Across your lessons</small></div>
+        </article>
+        <article class="stat-card">
+          <span class="stat-icon stat-orange" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h12a2 2 0 0 1 2 2v16l-8-4-8 4V5a2 2 0 0 1 2-2Z"/><path d="m9 10 2 2 4-4"/></svg></span>
+          <div><strong id="dashboard-stat-reviews">0</strong><span>Reviews Passed</span><small>Work checked</small></div>
+        </article>
+        <article class="stat-card">
+          <span class="stat-icon stat-purple" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 6-7"/></svg></span>
+          <div><strong id="dashboard-stat-completed">0</strong><span>Lessons Completed</span><small>All steps finished</small></div>
+        </article>
+        <article class="stat-card">
+          <span class="stat-icon stat-yellow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg></span>
+          <div><strong id="dashboard-stat-level">JSS1</strong><span>Current Class</span><small>Selected for new lessons</small></div>
+        </article>
+      </section>
+
+      <section class="dashboard-grid" aria-label="Learning actions">
+        <div class="dashboard-panel upcoming-panel">
+          <div class="panel-heading">
+            <div><h2>Continue Learning</h2><p>Pick up where you left off.</p></div>
+            <a href="#saved-lessons" class="panel-text-link">My lessons <span aria-hidden="true">→</span></a>
+          </div>
+
+          <article id="active-course-card" class="active-course-card" hidden>
+            <div class="active-course-identity">
+              <span class="course-cover-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20M8 7h8M8 11h6"/></svg></span>
               <div>
-                <span style="font-size: 12px; font-weight: 800; color: var(--primary); text-transform: uppercase; letter-spacing: 1px;">In Progress</span>
-                <h2 id="active-course-title" style="font-size: 26px; margin: 8px 0 0; line-height: 1.2; font-weight: 800;">Course Name</h2>
+                <span class="course-status-label">IN PROGRESS</span>
+                <h3 id="active-course-title">Course Name</h3>
+                <p id="active-course-meta">Course details</p>
               </div>
-              <div class="course-percent" id="active-course-percent">0% complete</div>
+              <span class="course-percent" id="active-course-percent">0%</span>
             </div>
-            
             <div class="progress-track" role="progressbar" aria-label="Course progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
               <div id="active-course-progress" class="progress-fill"></div>
             </div>
-            
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 32px;">
-              <span id="active-course-step" style="font-size: 15px; color: var(--muted); font-weight: 600;">Step 1 of 5</span>
-              <button id="resume-btn" class="btn btn-primary" style="width: auto; padding: 0 32px;">Resume Learning</button>
+            <div class="active-course-footer">
+              <span id="active-course-step">Step 1 of 5</span>
+              <button id="resume-btn" class="btn btn-primary" type="button">Resume Lesson <span aria-hidden="true">→</span></button>
             </div>
-          </div>
+          </article>
 
-          <div id="empty-course-card" class="card" style="text-align: center; padding: 60px 20px; border: 2px dashed var(--line); background: transparent; box-shadow: none;">
-            <div style="font-size: 48px; margin-bottom: 16px;">📚</div>
-            <h3 style="font-size: 20px; margin-bottom: 8px; font-weight: 800;">No Active Course</h3>
-            <p style="color: var(--muted); font-size: 15px;">Create a lesson to see your learning progress here.</p>
-          </div>
+          <article id="empty-course-card" class="empty-course-card">
+            <span class="empty-course-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></svg></span>
+            <div><h3>No lesson in progress</h3><p>Create a school lesson and your next step will appear here.</p></div>
+            <a class="btn btn-primary" href="#lesson-builder">Create Lesson <span aria-hidden="true">→</span></a>
+          </article>
+
+          <a class="new-lesson-prompt" href="#lesson-builder">
+            <span class="prompt-plus" aria-hidden="true">+</span>
+            <span><strong>Ready for a new topic?</strong><small>Build a lesson for your class and subject.</small></span>
+            <span class="prompt-arrow" aria-hidden="true">→</span>
+          </a>
         </div>
 
-        <!-- Generate New Lesson -->
-        <div>
-          <h2 style="font-size: 20px; font-weight: 800; margin-bottom: 20px; color: var(--ink);">Create New Lesson</h2>
-          <div class="card">
-            <div class="field">
-              <label for="subject-select">Subject</label>
-              <select id="subject-select">
-                <option value="computer_studies">Computer Studies</option>
-                <option value="english_language">English Language</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="class-level">Class Level</label>
-              <select id="class-level">
-                <option>JSS1</option><option>JSS2</option><option>JSS3</option>
-                <option>SSS1</option><option>SSS2</option><option>SSS3</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="topic">Topic</label>
-              <input id="topic" placeholder="e.g. Spreadsheet formulas">
-            </div>
-            <button id="start-learning" class="btn btn-primary">Generate AI Lesson Plan</button>
-            <div id="home-status" class="status-message" role="status" aria-live="polite"></div>
+        <aside class="dashboard-panel study-actions-panel" aria-labelledby="study-actions-title">
+          <div class="panel-heading">
+            <div><h2 id="study-actions-title">Study Shortcuts</h2><p>Choose your next action.</p></div>
+            <span class="sparkle-icon" aria-hidden="true">✦</span>
           </div>
+          <a class="study-action" href="#lesson-builder">
+            <span class="action-icon stat-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z"/><path d="M8 7h8M8 11h6"/></svg></span>
+            <span><strong>Create a lesson</strong><small>Choose a class topic to study.</small></span>
+          </a>
+          <a class="study-action" href="/roadmap.html">
+            <span class="action-icon stat-purple" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z"/><path d="m9 12 2 2 4-4"/></svg></span>
+            <span><strong>Practise a drill</strong><small>Check your understanding step by step.</small></span>
+          </a>
+          <a class="study-action" href="/tutor.html">
+            <span class="action-icon stat-green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/></svg></span>
+            <span><strong>Ask the AI tutor</strong><small>Get help with a lesson topic.</small></span>
+          </a>
+          <a class="study-action" href="/review.html">
+            <span class="action-icon stat-orange" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h12a2 2 0 0 1 2 2v16l-8-4-8 4V5a2 2 0 0 1 2-2Z"/><path d="m9 10 2 2 4-4"/></svg></span>
+            <span><strong>Review your work</strong><small>Submit lesson work for feedback.</small></span>
+          </a>
+        </aside>
+      </section>
+
+      <section class="dashboard-panel learning-progress-panel" id="learning-progress" aria-labelledby="learning-progress-title">
+        <div class="panel-heading">
+          <div><h2 id="learning-progress-title">Progress by Lesson</h2><p>Completion based on steps finished in your saved lessons.</p></div>
+          <a href="#saved-lessons" class="panel-text-link">View lessons <span aria-hidden="true">→</span></a>
         </div>
+        <div id="dashboard-progress-list" class="dashboard-progress-list">
+          <p class="dashboard-empty-state">Your lesson progress will appear here.</p>
+        </div>
+      </section>
 
-      </div>
+      <section id="lesson-builder" class="dashboard-panel lesson-builder-panel" aria-labelledby="lesson-builder-title">
+        <div class="panel-heading">
+          <div><h2 id="lesson-builder-title">Create a New Lesson</h2><p>Choose a school subject, class, and syllabus topic.</p></div>
+        </div>
+        <div class="lesson-builder-fields">
+          <div class="field">
+            <label for="subject-select">Subject</label>
+            <select id="subject-select">
+              <option value="computer_studies">Computer Studies</option>
+              <option value="english_language">English Language</option>
+              <option value="mathematics">Mathematics</option>
+              <option value="basic_science">Basic Science</option>
+              <option value="basic_technology">Basic Technology</option>
+              <option value="social_studies">Social Studies</option>
+              <option value="civic_education">Civic Education</option>
+              <option value="agricultural_science">Agricultural Science</option>
+              <option value="business_studies">Business Studies</option>
+              <option value="biology">Biology</option>
+              <option value="chemistry">Chemistry</option>
+              <option value="physics">Physics</option>
+              <option value="economics">Economics</option>
+              <option value="government">Government</option>
+              <option value="literature_in_english">Literature in English</option>
+              <option value="geography">Geography</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="class-level">Class Level</label>
+            <select id="class-level">
+              <option>JSS1</option><option>JSS2</option><option>JSS3</option>
+              <option>SSS1</option><option>SSS2</option><option>SSS3</option>
+            </select>
+          </div>
+          <div class="field lesson-topic-field">
+            <label for="topic">Syllabus Topic</label>
+            <input id="topic" placeholder="e.g. Spreadsheet formulas">
+          </div>
+          <button id="start-learning" class="btn btn-primary" type="button">Generate Lesson Plan <span aria-hidden="true">→</span></button>
+        </div>
+        <div id="home-status" class="status-message" role="status" aria-live="polite"></div>
+      </section>
 
-      <section class="course-library" aria-labelledby="course-library-title">
+      <section id="saved-lessons" class="dashboard-panel course-library" aria-labelledby="course-library-title">
         <div class="course-library-header">
-          <div>
-            <p class="course-library-eyebrow">SAVED ON THIS DEVICE</p>
-            <h2 id="course-library-title">Saved lessons</h2>
-          </div>
-          <div class="course-library-tools">
-            <input id="saved-course-search" class="course-search-input" type="search" aria-label="Search saved lessons by topic, subject, or class" placeholder="Search saved lessons">
-            <span id="course-library-count" class="course-library-count" aria-live="polite">0 lessons</span>
-          </div>
+          <div><p class="course-library-eyebrow">SAVED ON THIS DEVICE</p><h2 id="course-library-title">Saved Lessons</h2></div>
+          <span id="course-library-count" class="course-library-count" aria-live="polite">0 lessons</span>
         </div>
         <div id="saved-course-list" class="saved-course-list">
           <p class="course-library-empty">No saved lessons yet. Create a lesson to add your first one.</p>

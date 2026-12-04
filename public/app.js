@@ -4,9 +4,10 @@ const $ = (sel) => document.querySelector(sel);
 let state = JSON.parse(localStorage.getItem("study-guide-state") || "null") || {
   subject: "computer_studies", level: "JSS1", topic: "", steps: [], 
   activeStep: 0, history: [], hintCount: 1, busy: false,
-  reviewPassed: []
+  reviewPassed: [], drillQuestionHistory: []
 };
 if (state.subject === "english") state.subject = "english_language";
+if (!Array.isArray(state.drillQuestionHistory)) state.drillQuestionHistory = [];
 
 const COURSES_KEY = "study-guide-courses";
 const SUBJECT_PREFERENCE_KEY = "study-guide-subject";
@@ -14,7 +15,28 @@ const SUBJECT_PREFERENCE_KEY = "study-guide-subject";
 function getSubjectLabel(subject) {
   if (subject === "english" || subject === "english_language") return "English Language";
   if (subject === "computer_studies") return "Computer Studies";
+  const subjectLabels = {
+    mathematics: "Mathematics",
+    basic_science: "Basic Science",
+    basic_technology: "Basic Technology",
+    social_studies: "Social Studies",
+    civic_education: "Civic Education",
+    agricultural_science: "Agricultural Science",
+    business_studies: "Business Studies",
+    biology: "Biology",
+    chemistry: "Chemistry",
+    physics: "Physics",
+    economics: "Economics",
+    government: "Government",
+    literature_in_english: "Literature in English",
+    geography: "Geography"
+  };
+  if (subjectLabels[subject]) return subjectLabels[subject];
   return subject || "General Studies";
+}
+
+function normalizeDrillQuestion(question) {
+  return String(question || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
 function getSavedCourses() {
@@ -122,6 +144,78 @@ function renderSavedCourses() {
     card.append(details, progressTrack, actions);
     list.appendChild(card);
   });
+}
+
+function renderDashboardOverview() {
+  const courses = getSavedCourses();
+  const completedSteps = courses.reduce((total, course) => {
+    const stepCount = Array.isArray(course.steps) ? course.steps.length : 0;
+    return total + Math.min(Math.max(Number(course.activeStep) || 0, 0), stepCount);
+  }, 0);
+  const completedReviews = courses.reduce((total, course) => (
+    total + (Array.isArray(course.reviewPassed) ? course.reviewPassed.length : 0)
+  ), 0);
+  const completedLessons = courses.filter((course) => (
+    Array.isArray(course.steps) && course.steps.length > 0
+    && (Number(course.activeStep) || 0) >= course.steps.length
+  )).length;
+
+  $("#dashboard-stat-lessons").textContent = String(courses.length);
+  $("#dashboard-stat-steps").textContent = String(completedSteps);
+  $("#dashboard-stat-reviews").textContent = String(completedReviews);
+  $("#dashboard-stat-completed").textContent = String(completedLessons);
+
+  const level = $("#class-level")?.value || state.level || "JSS1";
+  $("#dashboard-class-label").textContent = `${level} learner`;
+  $("#dashboard-stat-level").textContent = level;
+
+  const progressList = $("#dashboard-progress-list");
+  progressList.replaceChildren();
+  if (courses.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "dashboard-empty-state";
+    empty.textContent = "Your lesson progress will appear here after you create a lesson.";
+    progressList.appendChild(empty);
+    return;
+  }
+
+  courses
+    .slice()
+    .sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0))
+    .slice(0, 4)
+    .forEach((course) => {
+      const stepCount = Array.isArray(course.steps) ? course.steps.length : 0;
+      const completed = Math.min(Math.max(Number(course.activeStep) || 0, 0), stepCount);
+      const percent = stepCount ? Math.round((completed / stepCount) * 100) : 0;
+      const row = document.createElement("div");
+      row.className = "dashboard-progress-row";
+
+      const details = document.createElement("div");
+      details.className = "dashboard-progress-details";
+      const title = document.createElement("strong");
+      title.textContent = course.topic || "Untitled lesson";
+      const metadata = document.createElement("span");
+      metadata.textContent = `${getSubjectLabel(course.subject)} · ${course.level || "Class not set"} · ${completed}/${stepCount} steps`;
+      details.append(title, metadata);
+
+      const track = document.createElement("div");
+      track.className = "dashboard-progress-track";
+      track.setAttribute("role", "progressbar");
+      track.setAttribute("aria-label", `${course.topic || "Lesson"} progress`);
+      track.setAttribute("aria-valuemin", "0");
+      track.setAttribute("aria-valuemax", "100");
+      track.setAttribute("aria-valuenow", String(percent));
+      track.setAttribute("aria-valuetext", `${percent}% complete`);
+      const fill = document.createElement("span");
+      fill.style.width = `${percent}%`;
+      track.appendChild(fill);
+
+      const value = document.createElement("span");
+      value.className = "dashboard-progress-value";
+      value.textContent = `${percent}%`;
+      row.append(details, track, value);
+      progressList.appendChild(row);
+    });
 }
 
 // --- PERFECT MARKDOWN PARSER USING MARKED.JS ---
@@ -326,17 +420,36 @@ function initHome() {
   renderSavedCourses();
 
   const subjectSelect = $("#subject-select");
+  const classSelect = $("#class-level");
   const savedSubject = localStorage.getItem(SUBJECT_PREFERENCE_KEY);
   const preferredSubject = savedSubject || state.subject;
   subjectSelect.value = preferredSubject === "english" ? "english_language" : preferredSubject;
   if (!subjectSelect.value) subjectSelect.value = "computer_studies";
+  classSelect.value = state.level || "JSS1";
   const topicInput = $("#topic");
   const updateTopicPlaceholder = () => {
-    topicInput.placeholder = subjectSelect.value === "english_language"
-      ? "e.g. Prepositions"
-      : "e.g. Spreadsheet formulas";
+    const placeholders = {
+      computer_studies: "e.g. Spreadsheet formulas",
+      english_language: "e.g. Prepositions",
+      mathematics: "e.g. Quadratic equations",
+      basic_science: "e.g. The digestive system",
+      basic_technology: "e.g. Energy conversion",
+      social_studies: "e.g. National integration",
+      civic_education: "e.g. Fundamental human rights",
+      agricultural_science: "e.g. Crop production",
+      business_studies: "e.g. Record keeping",
+      biology: "e.g. Cell structure",
+      chemistry: "e.g. Chemical bonding",
+      physics: "e.g. Newton's laws of motion",
+      economics: "e.g. Demand and supply",
+      government: "e.g. Arms of government",
+      literature_in_english: "e.g. Poetry analysis",
+      geography: "e.g. Map reading"
+    };
+    topicInput.placeholder = placeholders[subjectSelect.value] || "e.g. Enter a syllabus topic";
   };
   updateTopicPlaceholder();
+  renderDashboardOverview();
   $("#saved-course-search").addEventListener("input", renderSavedCourses);
   const homeStatus = $("#home-status");
   const setHomeStatus = (message, type = "") => {
@@ -347,6 +460,7 @@ function initHome() {
     localStorage.setItem(SUBJECT_PREFERENCE_KEY, subjectSelect.value);
     updateTopicPlaceholder();
   });
+  classSelect.addEventListener("change", renderDashboardOverview);
 
   $("#saved-course-list").addEventListener("click", (event) => {
     const button = event.target.closest("[data-course-action]");
@@ -366,27 +480,32 @@ function initHome() {
       const remainingCourses = getSavedCourses().filter((course) => course.courseId !== courseId);
       localStorage.setItem(COURSES_KEY, JSON.stringify(remainingCourses));
       if (state.courseId === courseId) {
-        state = { ...state, courseId: null, topic: "", steps: [], activeStep: 0, history: [], hintCount: 1, busy: false };
+        state = { ...state, courseId: null, topic: "", steps: [], activeStep: 0, history: [], hintCount: 1, busy: false, drillQuestionHistory: [] };
         saveState();
         window.location.reload();
         return;
       }
       renderSavedCourses();
+      renderDashboardOverview();
     }
   });
 
   if (state.topic && state.steps.length > 0) {
     const percent = Math.min(100, Math.max(0, Math.round((state.activeStep / state.steps.length) * 100)));
-    $("#active-course-card").style.display = "block";
-    $("#empty-course-card").style.display = "none";
+    $("#active-course-card").hidden = false;
+    $("#empty-course-card").hidden = true;
     $("#active-course-title").textContent = state.topic;
-    $("#active-course-percent").textContent = `${percent}% complete`;
+    $("#active-course-meta").textContent = `${getSubjectLabel(state.subject)} · ${state.level || "Class level not set"}`;
+    $("#active-course-percent").textContent = `${percent}%`;
     $("#active-course-progress").style.width = `${percent}%`;
     const progressTrack = $("#active-course-progress").parentElement;
     progressTrack.setAttribute("aria-valuenow", String(percent));
     progressTrack.setAttribute("aria-valuetext", `${percent}% complete`);
     $("#active-course-step").textContent = `Currently on Step ${state.activeStep + 1} of ${state.steps.length}`;
     $("#resume-btn").addEventListener("click", () => window.location.assign("/roadmap.html"));
+  } else {
+    $("#active-course-card").hidden = true;
+    $("#empty-course-card").hidden = false;
   }
 
   $("#start-learning").addEventListener("click", async () => {
@@ -394,7 +513,7 @@ function initHome() {
     if (!topic) { setHomeStatus("Enter a topic to create a lesson plan.", "error"); return; }
     
     saveState();
-    state = { ...state, courseId: null, subject: subjectSelect.value, level: $("#class-level").value, topic, steps: [], activeStep: 0, history: [], hintCount: 1, reviewPassed: [] };
+    state = { ...state, courseId: null, subject: subjectSelect.value, level: $("#class-level").value, topic, steps: [], activeStep: 0, history: [], hintCount: 1, reviewPassed: [], drillQuestionHistory: [] };
     saveState();
     setHomeStatus("Creating your lesson plan…", "pending");
     $("#start-learning").disabled = true;
@@ -489,25 +608,40 @@ async function initRoadmap() {
     $("#submit-drill-btn").style.display = "none";
     
     const currentStepText = state.steps[state.activeStep];
+    const previousQuestions = state.drillQuestionHistory.slice(-30);
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 30000);
 
     fetch('/drill', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ step: currentStepText, subject: state.subject, level: state.level }),
+      body: JSON.stringify({ step: currentStepText, subject: state.subject, level: state.level, previousQuestions }),
       signal: controller.signal
     })
-    .then(r => {
+    .then(async (r) => {
       clearTimeout(timeoutId);
-      if (!r.ok) throw new Error("Server error");
-      return r.json();
+      const result = await r.json();
+      if (!r.ok) throw new Error(result.error || "Server error");
+      return result;
     })
     .then(questions => {
       $("#drill-questions").innerHTML = "";
-      if (!Array.isArray(questions) || questions.length === 0) {
+      if (!Array.isArray(questions) || questions.length !== 3) {
         $("#drill-questions").innerHTML = "<p style='color: #EF4444;'>Failed to load questions. Please try again.</p>";
         return;
       }
+
+      const previousQuestionKeys = new Set(previousQuestions.map(normalizeDrillQuestion));
+      const currentQuestionKeys = questions.map((question) => normalizeDrillQuestion(question.question));
+      if (
+        currentQuestionKeys.some((question) => !question || previousQuestionKeys.has(question))
+        || new Set(currentQuestionKeys).size !== currentQuestionKeys.length
+      ) {
+        $("#drill-questions").innerHTML = "<p style='color: #EF4444;'>This drill repeated a previous question. Please try again.</p>";
+        return;
+      }
+
+      state.drillQuestionHistory.push(...questions.map((question) => question.question));
+      saveState();
 
       questions.forEach((q, i) => {
         const qDiv = document.createElement("div");
@@ -575,6 +709,7 @@ async function initRoadmap() {
               state.activeStep = 0;
               state.history = [];
               state.reviewPassed = [];
+              state.drillQuestionHistory = [];
               state.courseId = null;
               saveState();
               window.location.assign("/");
@@ -598,7 +733,9 @@ async function initRoadmap() {
     })
     .catch(err => {
       clearTimeout(timeoutId);
-      $("#drill-questions").innerHTML = `<p style="color: #EF4444; text-align: center;">Unable to reach the drill service. Check your connection and try again.</p>`;
+      $("#drill-questions").textContent = err.name === "AbortError"
+        ? "Drill generation timed out. Please try again."
+        : err.message || "Unable to reach the drill service. Check your connection and try again.";
     });
   });
 
@@ -641,6 +778,13 @@ function addMessage(role, text, sources = []) {
   const chatLog = $("#chat-log"); 
   const row = document.createElement("div"); 
   row.className = `message ${role}`; 
+
+  if (role !== "error") {
+    const label = document.createElement("span");
+    label.className = "message-label";
+    label.textContent = role === "user" ? "You" : "AI Tutor";
+    row.append(label);
+  }
   
   const bubble = document.createElement("div");
   bubble.className = "chat-bubble"; 
@@ -649,17 +793,16 @@ function addMessage(role, text, sources = []) {
 
   if (sources && sources.length > 0) {
     const sourceContainer = document.createElement("div");
-    sourceContainer.style.cssText = "margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px;";
+    sourceContainer.className = "message-sources";
     const label = document.createElement("span");
-    label.style.cssText = "font-size: 12px; color: var(--muted); width: 100%; font-weight: 600;";
-    label.textContent = "Sources:";
+    label.className = "message-sources-label";
+    label.textContent = "Helpful sources";
     sourceContainer.appendChild(label);
     
     sources.forEach(s => {
       const link = document.createElement("a");
       link.href = s.url; link.target = "_blank"; link.rel = "noopener noreferrer";
       link.textContent = s.title;
-      link.style.cssText = "font-size: 12px; color: var(--primary); text-decoration: none; background: var(--primary-light); padding: 6px 12px; border-radius: 20px; font-weight: 500; border: 1px solid #E0E7FF;";
       sourceContainer.appendChild(link);
     });
     row.appendChild(sourceContainer);
@@ -669,9 +812,6 @@ function addMessage(role, text, sources = []) {
 }
 
 async function initTutor() {
-  initTutorSidebarResizer();
-  initTutorChatResizer();
-  initTutorChatHeightResizer();
   state.busy = false; 
   if (!state.topic) { window.location.assign("/"); return; }
   $("#tutor-context").textContent = `${getSubjectLabel(state.subject)} · ${state.level || "Class level not set"}`;
@@ -687,7 +827,8 @@ async function initTutor() {
       sendChat(msgToSend, "chat", false); 
     }
   } else {
-    addMessage("tutor", `Hello! I'm ready to help you with **${state.topic}**. Let's start with this step: *"${state.steps[state.activeStep]}"*. What do you already know about it?`);
+    const activeStep = state.steps[state.activeStep] || state.topic;
+    addMessage("tutor", `Hi! I'm your AI study tutor. We're learning **${state.topic}**, starting with this step: *"${activeStep}"*.\n\nWhat would you like to understand first?`);
   }
   
   answerInput.disabled = false; sendAnswer.disabled = false; if ($("#check-attempt")) $("#check-attempt").disabled = false; 
@@ -711,6 +852,15 @@ async function initTutor() {
   updateHints();
   
   $("#answer-form").addEventListener("submit", (e) => { e.preventDefault(); sendChat(answerInput.value, "chat"); });
+  const suggestions = $("#chat-suggestions");
+  if (suggestions) {
+    suggestions.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-prompt]");
+      if (!button || state.busy) return;
+      answerInput.value = button.dataset.prompt;
+      answerInput.focus();
+    });
+  }
   if ($("#check-attempt")) $("#check-attempt").addEventListener("click", async () => {
     window.location.assign("/review.html");
   });
@@ -727,7 +877,7 @@ async function sendChat(message, mode, showUser = true) {
   if (showUser) addMessage("user", message); 
   state.busy = true; 
   $("#send-answer").disabled = true; $("#another-hint").disabled = true; 
-  $("#chat-status").innerHTML = "<span style='color:var(--primary); font-weight: 600;'>Typing...</span>"; 
+  $("#chat-status").innerHTML = '<span class="typing-indicator"><i></i><i></i><i></i><span>Thinking</span></span>';
   $("#answer-input").value = "";
   
   try { 
@@ -843,6 +993,7 @@ function initMobileNav() {
 
   const setOpen = (open) => {
     sidebar.classList.toggle("is-open", open);
+    document.body.classList.toggle("nav-open", open);
     toggle.setAttribute("aria-expanded", String(open));
     toggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
   };
@@ -861,6 +1012,9 @@ function initMobileNav() {
       setOpen(false);
       toggle.focus();
     }
+  });
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 900) setOpen(false);
   });
 }
 

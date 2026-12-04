@@ -3,10 +3,19 @@ const $ = (sel) => document.querySelector(sel);
 
 let state = JSON.parse(localStorage.getItem("study-guide-state") || "null") || {
   subject: "computer_studies", level: "JSS1", topic: "", steps: [], 
-  activeStep: 0, history: [], hintCount: 1, busy: false 
+  activeStep: 0, history: [], hintCount: 1, busy: false,
+  reviewPassed: []
 };
+if (state.subject === "english") state.subject = "english_language";
 
 const COURSES_KEY = "study-guide-courses";
+const SUBJECT_PREFERENCE_KEY = "study-guide-subject";
+
+function getSubjectLabel(subject) {
+  if (subject === "english" || subject === "english_language") return "English Language";
+  if (subject === "computer_studies") return "Computer Studies";
+  return subject || "General Studies";
+}
 
 function getSavedCourses() {
   const courses = JSON.parse(localStorage.getItem(COURSES_KEY) || "[]");
@@ -38,18 +47,36 @@ function renderSavedCourses() {
   if (!list) return;
 
   const courses = getSavedCourses().sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
-  $("#course-library-count").textContent = `${courses.length} ${courses.length === 1 ? "lesson" : "lessons"}`;
+  const searchTerm = $("#saved-course-search").value.trim().toLowerCase();
+  const visibleCourses = searchTerm
+    ? courses.filter((course) => [
+      course.topic,
+      getSubjectLabel(course.subject),
+      course.level
+    ].some((value) => String(value || "").toLowerCase().includes(searchTerm)))
+    : courses;
+  $("#course-library-count").textContent = searchTerm
+    ? `${visibleCourses.length} of ${courses.length} lessons`
+    : `${courses.length} ${courses.length === 1 ? "lesson" : "lessons"}`;
   list.replaceChildren();
 
   if (courses.length === 0) {
     const empty = document.createElement("p");
     empty.className = "course-library-empty";
-    empty.textContent = "Your generated lessons will appear here so you can return to them later.";
+    empty.textContent = "No saved lessons yet. Create a lesson to add your first one.";
     list.appendChild(empty);
     return;
   }
 
-  courses.forEach((course) => {
+  if (visibleCourses.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "course-library-empty";
+    empty.textContent = "No saved lessons match your search.";
+    list.appendChild(empty);
+    return;
+  }
+
+  visibleCourses.forEach((course) => {
     const card = document.createElement("article");
     card.className = "saved-course-item";
 
@@ -58,14 +85,20 @@ function renderSavedCourses() {
     const title = document.createElement("h3");
     title.textContent = course.topic || "Untitled lesson";
     const meta = document.createElement("p");
-    const subject = course.subject === "computer_studies" ? "Computer Studies" : "English Language";
+    const subject = getSubjectLabel(course.subject);
     meta.textContent = `${subject} · ${course.level || "Class level not set"} · ${course.steps.length} steps`;
     details.append(title, meta);
 
     const progressTrack = document.createElement("div");
     progressTrack.className = "saved-course-progress";
+    progressTrack.setAttribute("role", "progressbar");
+    progressTrack.setAttribute("aria-label", `Progress for ${course.topic || "saved lesson"}`);
+    progressTrack.setAttribute("aria-valuemin", "0");
+    progressTrack.setAttribute("aria-valuemax", "100");
     const progress = document.createElement("span");
-    const percent = Math.min(100, Math.round((course.activeStep / course.steps.length) * 100));
+    const percent = Math.min(100, Math.max(0, Math.round((course.activeStep / course.steps.length) * 100)));
+    progressTrack.setAttribute("aria-valuenow", String(percent));
+    progressTrack.setAttribute("aria-valuetext", `${percent}% complete`);
     progress.style.width = `${percent}%`;
     progressTrack.appendChild(progress);
 
@@ -101,16 +134,16 @@ function renderMarkdown(container, markdown) {
 function initTutorSidebarResizer() {
   const resizer = $("#tutor-sidebar-resizer");
   const sidebar = $(".sidebar");
-  const minWidth = 80;
+  const minWidth = 164;
   const maxWidth = 360;
   const widthKey = "study-guide-tutor-sidebar-width";
   const layoutKey = "study-guide-tutor-sidebar-layout";
   const savedWidth = Number(localStorage.getItem(widthKey));
-  const currentLayout = localStorage.getItem(layoutKey) === "icons-only-v1";
+  const currentLayout = localStorage.getItem(layoutKey) === "full-labels-v1";
   let sidebarWidth = currentLayout && Number.isFinite(savedWidth) && savedWidth >= minWidth && savedWidth <= maxWidth
     ? savedWidth
     : minWidth;
-  localStorage.setItem(layoutKey, "icons-only-v1");
+  localStorage.setItem(layoutKey, "full-labels-v1");
   if (!currentLayout) localStorage.setItem(widthKey, String(sidebarWidth));
 
   const applyWidth = (width) => {
@@ -263,10 +296,25 @@ function initTutorChatHeightResizer() {
 }
 
 async function requestTutor({ mode, message, history }) {
-  const response = await fetch("/chat", { 
-    method: "POST", headers: { "Content-Type": "application/json" }, 
-    body: JSON.stringify({ subject: state.subject, level: state.level, mode, message, history }) 
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 120000);
+  let response;
+  try {
+    response = await fetch("/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subject: state.subject, level: state.level, mode, message, history }),
+      signal: controller.signal
+    });
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error("Tutor request timed out after 2 minutes. Please try again.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
   const result = await response.json(); 
   if (!response.ok || result.error) throw new Error(result.error || "Request failed"); 
   return result;
@@ -276,6 +324,29 @@ async function requestTutor({ mode, message, history }) {
 function initHome() {
   saveState();
   renderSavedCourses();
+
+  const subjectSelect = $("#subject-select");
+  const savedSubject = localStorage.getItem(SUBJECT_PREFERENCE_KEY);
+  const preferredSubject = savedSubject || state.subject;
+  subjectSelect.value = preferredSubject === "english" ? "english_language" : preferredSubject;
+  if (!subjectSelect.value) subjectSelect.value = "computer_studies";
+  const topicInput = $("#topic");
+  const updateTopicPlaceholder = () => {
+    topicInput.placeholder = subjectSelect.value === "english_language"
+      ? "e.g. Prepositions"
+      : "e.g. Spreadsheet formulas";
+  };
+  updateTopicPlaceholder();
+  $("#saved-course-search").addEventListener("input", renderSavedCourses);
+  const homeStatus = $("#home-status");
+  const setHomeStatus = (message, type = "") => {
+    homeStatus.textContent = message;
+    homeStatus.className = `status-message${type ? ` ${type}` : ""}`;
+  };
+  subjectSelect.addEventListener("change", () => {
+    localStorage.setItem(SUBJECT_PREFERENCE_KEY, subjectSelect.value);
+    updateTopicPlaceholder();
+  });
 
   $("#saved-course-list").addEventListener("click", (event) => {
     const button = event.target.closest("[data-course-action]");
@@ -305,23 +376,28 @@ function initHome() {
   });
 
   if (state.topic && state.steps.length > 0) {
-    const percent = Math.round(((state.activeStep) / state.steps.length) * 100);
+    const percent = Math.min(100, Math.max(0, Math.round((state.activeStep / state.steps.length) * 100)));
     $("#active-course-card").style.display = "block";
     $("#empty-course-card").style.display = "none";
     $("#active-course-title").textContent = state.topic;
-    $("#active-course-percent").textContent = `${percent}%`;
+    $("#active-course-percent").textContent = `${percent}% complete`;
     $("#active-course-progress").style.width = `${percent}%`;
+    const progressTrack = $("#active-course-progress").parentElement;
+    progressTrack.setAttribute("aria-valuenow", String(percent));
+    progressTrack.setAttribute("aria-valuetext", `${percent}% complete`);
     $("#active-course-step").textContent = `Currently on Step ${state.activeStep + 1} of ${state.steps.length}`;
     $("#resume-btn").addEventListener("click", () => window.location.assign("/roadmap.html"));
   }
 
   $("#start-learning").addEventListener("click", async () => {
     const topic = $("#topic").value.trim(); 
-    if (!topic) { $("#home-status").textContent = "Please enter a topic."; return; }
+    if (!topic) { setHomeStatus("Enter a topic to create a lesson plan.", "error"); return; }
     
     saveState();
-    state = { ...state, courseId: null, subject: $("#subject-select").value, level: $("#class-level").value, topic, steps: [], activeStep: 0, history: [], hintCount: 1 };
-    $("#home-status").textContent = "Generating Lesson Plan..."; $("#start-learning").disabled = true;
+    state = { ...state, courseId: null, subject: subjectSelect.value, level: $("#class-level").value, topic, steps: [], activeStep: 0, history: [], hintCount: 1, reviewPassed: [] };
+    saveState();
+    setHomeStatus("Creating your lesson plan…", "pending");
+    $("#start-learning").disabled = true;
     
     try {
       const res = await requestTutor({ mode: "roadmap", message: topic, history: [] });
@@ -348,7 +424,7 @@ function initHome() {
       saveState(); 
       window.location.assign("/roadmap.html");
     } catch (e) { 
-      $("#home-status").textContent = "Error: " + e.message; 
+      setHomeStatus(`We couldn't create the lesson plan. ${e.message}`, "error");
       $("#start-learning").disabled = false; 
     }
   });
@@ -361,50 +437,63 @@ async function initRoadmap() {
   }
   
   $("#roadmap-empty").style.display = "none"; $("#roadmap-content").style.display = "block";
-  $("#roadmap-title").textContent = `Syllabus: ${state.topic}`; 
+  const courseLevel = state.level || "Class level not set";
+  $("#roadmap-context").textContent = `${getSubjectLabel(state.subject)} · ${courseLevel} · ${state.topic}`;
+  const completedSteps = Math.min(state.steps.length, Math.max(0, state.activeStep));
+  const roadmapPercent = Math.round((completedSteps / state.steps.length) * 100);
+  $("#roadmap-progress-label").textContent = `${completedSteps} of ${state.steps.length} steps complete`;
+  $("#roadmap-progress").setAttribute("aria-valuenow", String(roadmapPercent));
+  $("#roadmap-progress").setAttribute("aria-valuetext", `${roadmapPercent}% complete`);
+  $("#roadmap-progress-fill").style.width = `${roadmapPercent}%`;
+  $("#print-roadmap").addEventListener("click", () => window.print());
   const stepList = $("#step-list"); stepList.innerHTML = "";
   
   state.steps.forEach((step, index) => {
     const isCompleted = index < state.activeStep;
     const isActive = index === state.activeStep;
+    const isLocked = index > state.activeStep;
     
     const li = document.createElement("li"); 
-    li.className = `step-item ${isActive ? 'active' : ''}`; 
-    if (isCompleted) li.style.opacity = "0.6";
+    li.className = `step-item${isActive ? " active" : ""}${isCompleted ? " completed" : ""}${isLocked ? " locked" : ""}`;
+    if (isActive) li.setAttribute("aria-current", "step");
+    if (isLocked) li.setAttribute("aria-disabled", "true");
     
     const icon = document.createElement("div"); 
     icon.className = "step-icon"; 
     icon.textContent = isCompleted ? "✓" : index + 1;
+    icon.setAttribute("aria-hidden", "true");
     
     const text = document.createElement("div"); 
     text.className = "step-text markdown-body"; 
     renderMarkdown(text, step); // Uses marked.js
     
-    li.append(icon, text);
-    li.addEventListener("click", () => { 
-      if(!isCompleted) { 
-        state.activeStep = index; 
-        saveState(); 
-        window.location.reload(); 
-      } 
-    }); 
+    const stepStatus = document.createElement("span");
+    stepStatus.className = "step-status";
+    stepStatus.textContent = isCompleted ? "Complete" : isActive ? "Current" : "Locked";
+    li.append(icon, text, stepStatus);
     stepList.append(li);
   });
 
   // Drill Logic
   $("#mark-complete-btn").addEventListener("click", () => {
+    if (!Array.isArray(state.reviewPassed) || !state.reviewPassed[state.activeStep]) {
+      saveState();
+      window.location.assign("/review.html");
+      return;
+    }
+
     $("#drill-modal").style.display = "flex";
-    $("#drill-questions").innerHTML = "<p style='text-align:center; color: var(--muted);'>Generating drill... (Max 15s)</p>";
+    $("#drill-questions").innerHTML = "<p style='text-align:center; color: var(--muted);'>Generating drill... (Max 30s)</p>";
     $("#drill-result").style.display = "none";
     $("#submit-drill-btn").style.display = "none";
     
     const currentStepText = state.steps[state.activeStep];
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15000);
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
 
     fetch('/drill', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ step: currentStepText, subject: state.subject }),
+      body: JSON.stringify({ step: currentStepText, subject: state.subject, level: state.level }),
       signal: controller.signal
     })
     .then(r => {
@@ -421,13 +510,23 @@ async function initRoadmap() {
 
       questions.forEach((q, i) => {
         const qDiv = document.createElement("div");
-        qDiv.innerHTML = `<p style="font-weight: 600; font-size: 16px; margin-bottom: 12px;">${i+1}. ${q.question}</p>`;
+        const questionText = document.createElement("p");
+        questionText.style.cssText = "font-weight: 600; font-size: 16px; margin-bottom: 12px;";
+        questionText.textContent = `${i + 1}. ${q.question}`;
+        qDiv.appendChild(questionText);
         const optsDiv = document.createElement("div");
         optsDiv.style.cssText = "display: flex; flex-direction: column; gap: 10px;";
         q.options.forEach(opt => {
           const label = document.createElement("label");
           label.style.cssText = "display: flex; align-items: center; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 8px; font-size: 15px; cursor: pointer; background: var(--bg);";
-          label.innerHTML = `<input type="radio" name="q${i}" value="${opt}" required> ${opt}`;
+          const input = document.createElement("input");
+          input.type = "radio";
+          input.name = `q${i}`;
+          input.value = opt;
+          input.required = true;
+          const optionText = document.createElement("span");
+          optionText.textContent = opt;
+          label.append(input, optionText);
           optsDiv.appendChild(label);
         });
         qDiv.appendChild(optsDiv);
@@ -457,16 +556,29 @@ async function initRoadmap() {
         }
 
         if (correct === qDivs.length) {
-          $("#drill-result").innerHTML = `<span style="color: var(--primary);">🎉 Perfect! You got ${correct}/${qDivs.length}.</span>`;
-          $("#submit-drill-btn").textContent = "Continue to Next Step →";
-          $("#submit-drill-btn").onclick = () => {
-            if (state.activeStep < state.steps.length - 1) {
-              state.activeStep++; saveState(); window.location.reload();
-            } else {
-              alert("Congratulations! You've completed the entire course.");
-              state.topic = ""; state.steps = []; state.activeStep = 0; state.history = []; saveState(); window.location.assign("/");
-            }
-          };
+          const hasNextStep = state.activeStep < state.steps.length - 1;
+          if (hasNextStep) {
+            state.activeStep++;
+            saveState();
+            $("#drill-result").textContent = `Perfect. You got ${correct}/${qDivs.length}. Step ${state.activeStep + 1} is now unlocked.`;
+            $("#submit-drill-btn").textContent = `Continue to Step ${state.activeStep + 1}`;
+            $("#submit-drill-btn").onclick = () => window.location.reload();
+          } else {
+            state.activeStep = state.steps.length;
+            saveState();
+            $("#drill-result").textContent = `Perfect. You got ${correct}/${qDivs.length}. You completed the course.`;
+            $("#submit-drill-btn").textContent = "Finish course";
+            $("#submit-drill-btn").onclick = () => {
+              state.topic = "";
+              state.steps = [];
+              state.activeStep = 0;
+              state.history = [];
+              state.reviewPassed = [];
+              state.courseId = null;
+              saveState();
+              window.location.assign("/");
+            };
+          }
         } else {
           $("#drill-result").innerHTML = `<span style="color: #EF4444;">You got ${correct}/${qDivs.length}. You must pass to proceed.</span>`;
           $("#submit-drill-btn").textContent = "Review with AI Tutor";
@@ -485,7 +597,7 @@ async function initRoadmap() {
     })
     .catch(err => {
       clearTimeout(timeoutId);
-      $("#drill-questions").innerHTML = `<p style="color: #EF4444; text-align: center;">Error: The AI took too long to respond. Please refresh and try again.</p>`;
+      $("#drill-questions").innerHTML = `<p style="color: #EF4444; text-align: center;">Unable to reach the drill service. Check your connection and try again.</p>`;
     });
   });
 
@@ -501,7 +613,13 @@ async function initRoadmap() {
         const a = document.createElement("a");
         a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer";
         a.className = "resource-link";
-        a.innerHTML = `<strong>${r.title}</strong><span>${r.url}</span>`;
+        const title = document.createElement("strong");
+        title.textContent = r.title;
+        const url = document.createElement("span");
+        url.textContent = r.url;
+        const reason = document.createElement("small");
+        reason.textContent = r.reason || "";
+        a.append(title, url, reason);
         list.appendChild(a);
       });
     } else {
@@ -555,6 +673,7 @@ async function initTutor() {
   initTutorChatHeightResizer();
   state.busy = false; 
   if (!state.topic) { window.location.assign("/"); return; }
+  $("#tutor-context").textContent = `${getSubjectLabel(state.subject)} · ${state.level || "Class level not set"}`;
   
   const chatLog = $("#chat-log"), answerInput = $("#answer-input"), sendAnswer = $("#send-answer"), anotherHint = $("#another-hint"), chatProgress = $("#chat-progress"), chatStatus = $("#chat-status");
   
@@ -571,9 +690,14 @@ async function initTutor() {
   }
   
   answerInput.disabled = false; sendAnswer.disabled = false; if ($("#check-attempt")) $("#check-attempt").disabled = false; 
+  if ($("#check-attempt") && Array.isArray(state.reviewPassed) && state.reviewPassed[state.activeStep]) {
+    $("#check-attempt").textContent = "Review passed";
+    $("#check-attempt").disabled = true;
+  }
   
   const updateHints = () => {
     chatProgress.innerHTML = ""; 
+    chatProgress.setAttribute("aria-valuenow", String(Math.min(4, Math.max(0, state.hintCount))));
     for (let i = 0; i < 4; i++) { 
       const span = document.createElement("span"); 
       if (i < state.hintCount) span.style.background = "var(--primary)"; 
@@ -586,7 +710,9 @@ async function initTutor() {
   updateHints();
   
   $("#answer-form").addEventListener("submit", (e) => { e.preventDefault(); sendChat(answerInput.value, "chat"); });
-  if ($("#check-attempt")) $("#check-attempt").addEventListener("click", () => { if(!answerInput.value.trim()) return; sendChat(answerInput.value, "review_attempt"); });
+  if ($("#check-attempt")) $("#check-attempt").addEventListener("click", async () => {
+    window.location.assign("/review.html");
+  });
   anotherHint.addEventListener("click", async () => { 
     if (state.hintCount >= 4) return;
     const lastAiMessage = state.history.filter(m => m.role === 'assistant').slice(-1)[0]?.content || state.steps[state.activeStep];
@@ -610,7 +736,7 @@ async function sendChat(message, mode, showUser = true) {
     addMessage("tutor", res.reply, res.sources); 
     state.history.push({ role: "user", content: message }, { role: "assistant", content: res.reply }); 
     saveState(); 
-    return true;
+    return res;
   } catch (e) { 
     addMessage("error", "Error: " + e.message); 
     return false; 
@@ -620,6 +746,93 @@ async function sendChat(message, mode, showUser = true) {
     $("#chat-status").textContent = ""; 
     if ($("#another-hint")) $("#another-hint").disabled = state.hintCount >= 4; 
   }
+}
+
+async function initReview() {
+  if (!state.topic || !state.steps.length) {
+    window.location.assign("/");
+    return;
+  }
+
+  const answer = $("#review-answer");
+  const submit = $("#submit-review");
+  const back = $("#back-to-roadmap");
+  const status = $("#review-status");
+  const step = state.steps[state.activeStep];
+
+  $("#review-course-context").textContent = `${getSubjectLabel(state.subject)} · ${state.level || "Class level not set"} · ${state.topic}`;
+  $("#review-title").textContent = `Submit step ${state.activeStep + 1}: what you learned`;
+  $("#review-step").textContent = step;
+
+  if (Array.isArray(state.reviewPassed) && state.reviewPassed[state.activeStep]) {
+    answer.disabled = true;
+    submit.disabled = true;
+    status.className = "review-result success";
+    status.textContent = "This step's compulsory review has already passed.";
+  }
+
+  back.addEventListener("click", () => window.location.assign("/roadmap.html"));
+
+  submit.addEventListener("click", async () => {
+    const attempt = answer.value.trim();
+    if (!attempt) {
+      status.className = "review-result error";
+      status.textContent = "Please submit an explanation or completed attempt.";
+      answer.focus();
+      return;
+    }
+
+    submit.disabled = true;
+    answer.disabled = true;
+    status.className = "review-result pending";
+    status.textContent = "The tutor is reviewing your work...";
+
+    try {
+      const result = await requestTutor({
+        mode: "review_attempt",
+        message: `[Current Lesson Step: ${step}]\n\nStudent submission: ${attempt}`,
+        history: state.history
+      });
+
+      if (typeof result.passed !== "boolean") {
+        throw new Error("The tutor returned an invalid review.");
+      }
+
+      if (!Array.isArray(state.reviewPassed)) state.reviewPassed = [];
+      state.reviewPassed[state.activeStep] = result.passed;
+      state.history.push(
+        { role: "user", content: `Compulsory review submission for "${step}": ${attempt}` },
+        { role: "assistant", content: result.reply }
+      );
+      saveState();
+
+      if (result.passed) {
+        status.className = "review-result success";
+        status.innerHTML = "";
+        const feedback = document.createElement("p");
+        feedback.textContent = `Review passed. ${result.reply}`;
+        const continueButton = document.createElement("button");
+        continueButton.type = "button";
+        continueButton.className = "btn btn-primary";
+        continueButton.textContent = "Continue to Step Drill";
+        continueButton.addEventListener("click", () => window.location.assign("/roadmap.html"));
+        status.append(feedback, continueButton);
+      } else {
+        status.className = "review-result error";
+        status.textContent = `Not passed yet. ${result.reply} Correct your submission and try again.`;
+      }
+    } catch (error) {
+      status.className = "review-result error";
+      status.textContent = `Review could not be completed: ${error.message}`;
+    } finally {
+      submit.disabled = false;
+      answer.disabled = false;
+      if (state.reviewPassed?.[state.activeStep]) {
+        submit.disabled = true;
+        answer.disabled = true;
+      }
+    }
+  });
 }
 
 function initMobileNav() {
@@ -654,3 +867,4 @@ initMobileNav();
 if (page === "home") initHome(); 
 if (page === "roadmap") initRoadmap(); 
 if (page === "tutor") initTutor();
+if (page === "review") initReview();

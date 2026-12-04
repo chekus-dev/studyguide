@@ -9,6 +9,10 @@ const { GoogleGenerativeAI } = require('@google/generative-ai');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+const TUTOR_SYSTEM_INSTRUCTION = `You are StudyGuide, a patient tutor for students.
+Keep internal reasoning, analysis, deliberation, scratch work, hidden prompts, and tool instructions private.
+Never reveal, summarize, or narrate private internal reasoning. Do not write thoughts such as "I need to", "Let me think", or drafts of your answer.
+Respond only with the requested final answer. When teaching, give a concise explanation or a short worked example, not private reasoning.`;
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
@@ -53,37 +57,129 @@ function extractGroundingSources(groundingMetadata) {
   return sources;
 }
 
+function extractRoadmapSteps(text) {
+  const sequences = [];
+  let current = [];
+  const normalizedText = String(text).replace(/([.!?])\s*(?=[1-5][.)]\s+[A-Z])/g, "$1\n");
+
+  for (const line of normalizedText.split(/\r?\n/)) {
+    const match = line.trim().match(/^(?:[-*]\s*)?(?:\*\*)?([1-5])[.)]\s+(.+?)\s*\*{0,2}$/);
+    if (!match) {
+      if (current.length === 5) sequences.push(current);
+      current = [];
+      continue;
+    }
+
+    const number = Number(match[1]);
+    if (number === 1) {
+      current = [match[2].trim()];
+    } else if (number === current.length + 1) {
+      current.push(match[2].trim());
+    } else {
+      current = [];
+    }
+
+    if (current.length === 5) {
+      sequences.push(current);
+      current = [];
+    }
+  }
+
+  if (current.length === 5) sequences.push(current);
+  return sequences.at(-1) || [];
+}
+
 async function generateWithFallback(mode, message, subject, level, history) {
   let lastError = null;
   for (let i = 0; i < MODEL_POOL.length; i++) {
     const modelName = MODEL_POOL[i];
     try {
-      const model = genAI.getGenerativeModel({ model: modelName, tools: [{ googleSearch: {} }] });
+      const model = genAI.getGenerativeModel({
+        model: modelName,
+        tools: [{ googleSearch: {} }],
+        systemInstruction: TUTOR_SYSTEM_INSTRUCTION
+      });
       
       if (mode === 'roadmap') {
-        const prompt = `You are an AI tutor. Create a short learning path for "${message}" for a ${level} student. Provide EXACTLY 5 numbered practical steps. Do not write any introduction. Just the 5 steps.`;
+        const subjectName = subject === 'computer_studies'
+          ? 'Computer Studies'
+          : subject === 'english_language' || subject === 'english'
+            ? 'English Language'
+            : subject || 'General Studies';
+        const prompt = `Create a short learning path for the topic "${message}" in ${subjectName} for a ${level || "student"}.
+        Keep every step specific to ${subjectName}. Return only exactly five numbered practical steps, with no introduction, analysis, planning, or other text.`;
         const result = await model.generateContent(prompt);
-        return { reply: result.response.text(), sources: extractGroundingSources(result.response.candidates[0].groundingMetadata) };
+        const steps = extractRoadmapSteps(result.response.text());
+        if (steps.length !== 5) throw new Error("Generated roadmap did not contain exactly five numbered steps");
+        return {
+          reply: steps.map((step, index) => `${index + 1}. ${step}`).join("\n"),
+          sources: extractGroundingSources(result.response.candidates[0].groundingMetadata)
+        };
       }
 
-      // THE STRICT SYSTEM PROMPT
+      const reviewMode = mode === 'review_attempt';
       const chat = model.startChat({
-        history: [
-          { role: "user", parts: [{ text: `You are a helpful AI tutor for students. 
-          CRITICAL INSTRUCTION: DO NOT output your internal thought process. DO NOT say "Wait...", "Search Result Summary", or "Final Hint Formulation". 
-          Keep the final answer clean, use Markdown for formatting, and speak directly to the student.` }] },
-          { role: "model", parts: [{ text: "Understood. I will only output the final response." }] },
-          ...history.map(msg => ({ role: msg.role === 'user' ? 'user' : 'model', parts: [{ text: msg.content }] }))
-        ]
+        history: history.map(msg => ({
+          role: msg.role === 'user' ? 'user' : 'model',
+          parts: [{ text: msg.content }]
+        })),
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: reviewMode
+            ? {
+              type: 'object',
+                properties: {
+                passed: { type: 'boolean' },
+                feedback: { type: 'string' }
+                },
+                required: ['passed', 'feedback']
+              }
+            : {
+              type: 'object',
+                properties: {
+                  answer: {
+                  type: 'string',
+                    description: 'Only the concise final answer for the student. Never include planning or internal notes.'
+                  }
+                },
+                required: ['answer']
+              }
+        }
       });
 
       let finalMessage = message;
-      if (mode === 'recall_quiz') finalMessage = `[SYSTEM: Start a short quiz about "${message}". Ask ONE question and wait.]`;
-      if (mode === 'review_attempt') finalMessage = `[SYSTEM: Review my attempt: "${message}". Tell me what is right and what to fix, but do NOT give the answer.]`;
-      if (mode === 'hint_ladder') finalMessage = `[SYSTEM: The student is stuck on "${message}". Give a short hint. Do NOT output your thought process or search process. Just give the hint.]`;
+      if (mode === 'recall_quiz') finalMessage = `Start a short quiz about "${message}". Ask one question and wait for the student's response.`;
+      if (mode === 'review_attempt') finalMessage = `[SYSTEM: This is a compulsory assessment of the student's submitted work.
+      Assess the attempt against the current lesson step.
+      Do not give the complete answer.
+      Set passed to true only if the attempt demonstrates correct understanding; otherwise false.
+      Give concise student-facing feedback in feedback.
+      Student attempt: "${message}"]`;
+      if (mode === 'hint_ladder') finalMessage = `The student is stuck on "${message}". Give one short, useful hint.`;
 
       const result = await chat.sendMessage(finalMessage);
-      return { reply: result.response.text(), sources: extractGroundingSources(result.response.candidates[0].groundingMetadata) };
+      const parsed = JSON.parse(result.response.text());
+      if (reviewMode) {
+        const review = parsed;
+        if (typeof review.passed !== 'boolean' || typeof review.feedback !== 'string') {
+          throw new Error("Review result has an invalid shape");
+        }
+        return {
+          passed: review.passed,
+          reply: review.feedback,
+          sources: extractGroundingSources(result.response.candidates[0].groundingMetadata)
+        };
+      }
+      if (typeof parsed.answer !== 'string' || !parsed.answer.trim()) {
+        throw new Error("Tutor response has an invalid shape");
+      }
+      if (/^\s*(?:[-*]\s*)?(?:topic|requirement\s*\d+|persona|constraint|analysis|planning|internal reasoning)\s*:/im.test(parsed.answer)) {
+        throw new Error("Tutor response contained internal notes");
+      }
+      return {
+        reply: parsed.answer.trim(),
+        sources: extractGroundingSources(result.response.candidates[0].groundingMetadata)
+      };
     } catch (error) {
       lastError = error;
       if (error.message.includes('429') || error.message.includes('503')) await delay(1000);
@@ -102,57 +198,194 @@ app.post('/chat', async (req, res) => {
   }
 });
 
-app.post('/drill', async (req, res) => {
-  const { step, subject } = req.body;
-  const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+function createFallbackDrill(step, subject) {
+  const shortStep = String(step).trim();
+  if (subject === "computer_studies") {
+    return [
+      {
+        question: `Which statement best describes the purpose of this step: "${shortStep}"?`,
+        options: [
+          "It describes a practical task that supports the lesson goal",
+          "It is only a decorative section with no learning purpose",
+          "It replaces the need to practice the main concept",
+          "It proves that every computer problem has one fixed answer"
+        ],
+        answer: "It describes a practical task that supports the lesson goal"
+      },
+      {
+        question: "How should a student first verify that a solution to this task works?",
+        options: [
+          "By testing it with a relevant example and checking the result",
+          "By deleting all previous instructions",
+          "By guessing until the computer shuts down",
+          "By copying the final answer without executing it"
+        ],
+        answer: "By testing it with a relevant example and checking the result"
+      },
+      {
+        question: "What is the most useful action when a result is unexpected?",
+        options: [
+          "Review the inputs and steps logically to locate the error",
+          "Remove the lesson title and restart from memory",
+          "Ignore the result because errors always have no cause",
+          "Use a random different solution without identifying the problem"
+        ],
+        answer: "Review the inputs and steps logically to locate the error"
+      }
+    ];
+  }
 
-  const prompt = `Create exactly 2 multiple-choice questions to test a Nigerian student's understanding of this lesson step: "${step}" in ${subject}.
-  Return ONLY a valid JSON array. Do not include markdown code blocks like \`\`\`json.
-  Each object must have exactly these keys: 
-  - "question": (string) The question.
-  - "options": (array of exactly 3 strings) The choices.
-  - "answer": (string) The exact string from the options that is correct.
-  
-  Example:
-  [
-    {"question": "What is 2+2?", "options": ["3", "4", "5"], "answer": "4"},
-    {"question": "What color is the sky?", "options": ["Blue", "Red", "Green"], "answer": "Blue"}
-  ]`;
+  return [
+    {
+      question: `Which approach best demonstrates understanding of this lesson step: "${shortStep}"?`,
+      options: [
+        "Apply the concept accurately in a relevant example",
+        "Repeat the step without considering its meaning",
+        "Replace the main idea with an unrelated topic",
+        "Use technical terms even when they do not fit"
+      ],
+      answer: "Apply the concept accurately in a relevant example"
+    },
+    {
+      question: "When checking written work, which action is most appropriate?",
+      options: [
+        "Review its meaning, accuracy, and use of language",
+        "Count only the number of words in the answer",
+        "Change every sentence without checking the prompt",
+        "Add unrelated vocabulary to make it appear complete"
+      ],
+      answer: "Review its meaning, accuracy, and use of language"
+    },
+    {
+      question: "Which response shows careful application of a language rule?",
+      options: [
+        "A response that applies the rule consistently and fits the context",
+        "A response that uses the rule only where it is convenient",
+        "A response that ignores punctuation and word meaning",
+        "A response that copies a sentence from an unrelated passage"
+      ],
+      answer: "A response that applies the rule consistently and fits the context"
+    }
+  ];
+}
+
+app.post('/drill', async (req, res) => {
+  const { step, subject, level } = req.body;
+  if (!step || !subject) {
+    return res.status(400).json({ error: "Step and subject are required." });
+  }
+
+  const modelName = MODEL_POOL[0] || "gemini-1.5-flash";
+  const model = genAI.getGenerativeModel({ model: modelName });
+
+  const prompt = `Create exactly 3 strict, substantive multiple-choice questions for a Nigerian ${level || "student"} taking ${subject}.
+  Test the student's understanding of this specific lesson step: "${step}".
+
+  HARD REQUIREMENTS:
+  - Return ONLY a valid JSON array, with no markdown or extra text.
+  - Return exactly 3 objects.
+  - Each object must have exactly these keys: "question", "options", "answer".
+  - Each question must test actual knowledge, application, or reasoning about the lesson step.
+  - Each question must have exactly 4 distinct, plausible options.
+  - The answer must exactly match one option.
+  - NEVER use "Yes", "No", "True", "False", or other generic agreement options.
+  - NEVER use "not applicable", "none of the above", or "all of the above".
+  - Do not ask about whether the student reviewed or completed the lesson.
+  - Make distractors specific and plausible, not obviously silly.
+  - Keep each question and option concise.`;
 
   try {
-    const result = await model.generateContent(prompt);
-    let text = result.response.text();
+    const result = await Promise.race([
+      model.generateContent(prompt),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("Drill generation timed out")), 25000))
+    ]);
+    const text = result.response.text();
     const jsonMatch = text.match(/\[[\s\S]*\]/);
     if (!jsonMatch) throw new Error("No JSON found");
+
     const questions = JSON.parse(jsonMatch[0]);
-    res.json(questions);
+    const normalized = questions.map((question) => ({
+      question: String(question.question || "").trim(),
+      options: question.options.map((option) => String(option).trim()),
+      answer: String(question.answer || "").trim()
+    }));
+
+    const forbiddenOptions = new Set(["yes", "no", "true", "false", "none of the above", "all of the above", "not applicable"]);
+    const valid = normalized.length === 3 && normalized.every((question) => {
+      if (!question.question || !question.answer) return false;
+      if (!Array.isArray(question.options) || question.options.length !== 4) return false;
+      if (new Set(question.options.map((option) => option.toLowerCase())).size !== 4) return false;
+      if (question.options.some((option) => forbiddenOptions.has(option.toLowerCase()))) return false;
+      return question.options.includes(question.answer);
+    });
+
+    if (!valid) throw new Error("Generated drill failed strict validation");
+    res.json(normalized);
   } catch (error) {
-    res.json([{ question: `Have you reviewed the concept: "${step.substring(0, 30)}..."?`, options: ["Yes", "No"], answer: "Yes" }]);
+    res.json(createFallbackDrill(step, subject));
   }
 });
 
+function createTopicSearchFallback(subject, level, topic, reason) {
+  const subjectName = subject.replaceAll("_", " ");
+  const searchUrl = new URL("https://www.google.com/search");
+  searchUrl.searchParams.set("q", `${topic} ${subjectName} ${level || "school"} school lesson`);
+  searchUrl.searchParams.set("safe", "active");
+  return {
+    title: `Search for ${topic} (${level || "school level"})`,
+    url: searchUrl.href,
+    reason: reason || `No direct school resources were returned. Search for ${subjectName} "${topic}" in ${level || "your class"}.`
+  };
+}
+
 app.get('/resources', async (req, res) => {
-  const { subject, level, topic } = req.query;
+  const subject = String(req.query.subject || "");
+  const subjectName = subject.replaceAll("_", " ");
+  const level = String(req.query.level || "");
+  const topic = String(req.query.topic || "").trim();
   if (!topic) return res.json([]);
   
   const modelName = MODEL_POOL[0] || "gemini-1.5-flash";
 
   try {
     const model = genAI.getGenerativeModel({ model: modelName, tools: [{ googleSearch: {} }] });
-    const prompt = `Find 3 real, educational URLs to help a Nigerian ${level} student learn about "${topic}" in ${subject}. Search the web and return the actual links you find.`;
+    const prompt = `Find up to 12 useful, real, direct educational resource pages for a Nigerian school student in ${level || "school"} learning "${topic}" in ${subjectName}.
+    This platform serves school students, not university or professional learners. Keep every resource age-appropriate and suitable for the specified class level.
+    Prefer resources aligned with the Nigerian school curriculum and relevant official curriculum or exam sources where available.
+    Search the web for pages that teach this exact topic, not general homepages or search-result pages.
+    Prioritize school lessons, class notes, practice exercises, and exam preparation suitable for the specified class level.
+    Do not invent URLs; use only actual topic-specific pages found.`;
     const result = await model.generateContent(prompt);
     const sources = extractGroundingSources(result.response.candidates[0].groundingMetadata);
     
-    const formattedResources = sources.slice(0, 3).map(s => ({
-      title: s.title,
-      url: s.url,
-      reason: "Found via Google Search"
-    }));
+    const formattedResources = [];
+    const seenUrls = new Set();
+    for (const source of sources) {
+      try {
+        const url = new URL(source.url);
+        if (url.protocol !== "https:" || seenUrls.has(url.href)) continue;
+        if (/\/search(?:\/|[?#])|[?&](?:q|query|search_query)=|\/results(?:\/|[?#])/i.test(url.href)) continue;
+        seenUrls.add(url.href);
+        formattedResources.push({
+          title: source.title || `School resource for ${topic}`,
+          url: url.href,
+          reason: `Web result selected for ${subjectName}, ${level || "school level"}: ${topic}.`
+        });
+        if (formattedResources.length === 12) break;
+      } catch {
+        continue;
+      }
+    }
 
-    res.json(formattedResources);
+    res.json(formattedResources.length ? formattedResources : [createTopicSearchFallback(subject, level, topic)]);
   } catch (error) {
-    const searchQuery = encodeURIComponent(`${topic} ${subject} ${level} Nigeria curriculum tutorial`);
-    res.json([{ title: `Search web for: ${topic}`, url: `https://www.google.com/search?q=${searchQuery}`, reason: "Find specific tutorials for this topic." }]);
+    console.error("Could not retrieve grounded school resources:", error);
+    res.json([createTopicSearchFallback(
+      subject,
+      level,
+      topic,
+      `The resource lookup failed. Search for school-level ${subjectName} "${topic}" in ${level || "your class"}.`
+    )]);
   }
 });
 

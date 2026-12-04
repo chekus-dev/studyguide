@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Syllabus | Study Guide</title>
+  <title>My Learning Roadmap | Study Guide</title>
   <link rel="stylesheet" href="/styles.css">
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 </head>
@@ -14,11 +14,11 @@
       <button id="mobile-nav-toggle" class="mobile-nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="primary-navigation">
         <span aria-hidden="true">☰</span>
       </button>
-      <a href="/" class="brand">🎓 <span>StudyGuide</span></a>
-      <nav id="primary-navigation" class="nav-menu">
-        <a href="/" class="nav-item"><span class="nav-icon">🏠</span> <span>Dashboard</span></a>
-        <a href="/roadmap.html" class="nav-item active"><span class="nav-icon">📚</span> <span>My Syllabus</span></a>
-        <a href="/tutor.html" class="nav-item"><span class="nav-icon">💬</span> <span>AI Tutor</span></a>
+      <a href="/" class="brand"><svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5L2 9Z"/><path d="M6 11v5c3.5 2.3 8.5 2.3 12 0v-5M22 9v6"/></svg><span>StudyGuide</span></a>
+      <nav id="primary-navigation" class="nav-menu" aria-label="Primary navigation">
+        <a href="/" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9M9 21v-7h6v7"/></svg></span><span>Dashboard</span></a>
+        <a href="/roadmap.html" class="nav-item active" aria-current="page"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20M8 7h8M8 11h7"/></svg></span><span>My Syllabus</span></a>
+        <a href="/tutor.html" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/></svg></span><span>AI Tutor</span></a>
       </nav>
     </aside>
 
@@ -34,8 +34,20 @@
 
       <!-- Content -->
       <div id="roadmap-content" style="display: none;">
-        <h1 class="page-title" id="roadmap-title">Course Syllabus</h1>
-        <p class="page-subtitle">Complete each step and pass the drill to unlock the next.</p>
+        <div class="roadmap-heading">
+          <div>
+            <p id="roadmap-context" class="roadmap-context"></p>
+            <h1 class="page-title" id="roadmap-title">Your learning roadmap</h1>
+            <p class="page-subtitle">AI-generated study steps to support your learning. Use your official class syllabus as the final guide.</p>
+          </div>
+          <div class="roadmap-progress-card">
+            <span id="roadmap-progress-label">0 of 0 steps complete</span>
+            <div id="roadmap-progress" class="roadmap-progress-track" role="progressbar" aria-label="Roadmap progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span id="roadmap-progress-fill"></span>
+            </div>
+            <button id="print-roadmap" class="btn btn-outline" type="button">Print or save as PDF</button>
+          </div>
+        </div>
         
         <div class="roadmap-layout">
           
@@ -45,16 +57,15 @@
               <ol id="step-list" class="step-list"></ol>
             </section>
             <div id="step-actions" style="margin-top: 24px; display: flex; gap: 16px;">
-              <button id="mark-complete-btn" class="btn btn-primary" style="font-size: 16px; flex: 2;">Take Step Drill ⚡</button>
-              <button id="start-tutor" class="btn btn-outline" style="font-size: 16px; flex: 1; border-width: 2px;">Ask Tutor 💬</button>
+              <button id="mark-complete-btn" class="btn btn-primary" style="font-size: 16px; flex: 2;">Review and complete drill</button>
+              <button id="start-tutor" class="btn btn-outline" style="font-size: 16px; flex: 1; border-width: 2px;">Ask the tutor</button>
             </div>
           </div>
 
           <!-- Right: Sticky Resources Widget -->
           <div class="resources-card">
-            <h2 style="font-size: 18px; font-weight: 800; margin-bottom: 20px; color: var(--ink); display: flex; align-items: center; gap: 8px;">
-              <span style="font-size: 24px;">🔗</span> Resources
-            </h2>
+            <h2 class="resources-heading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.1 0l-3 3A5 5 0 0 0 11 21.1l1.7-1.7"/></svg> Resources</h2>
+            <p class="resources-description">Web-found lessons and practice selected for your topic and class.</p>
             <div id="resource-list">
               <p style="font-size: 14px; color: var(--muted);">Finding links...</p>
             </div>
@@ -67,13 +78,13 @@
     <!-- Drill Modal -->
     <div id="drill-modal">
       <div class="modal-content">
-        <h2 style="margin: 0 0 8px; font-size: 28px; font-weight: 800; color: var(--primary);">⚡ Quick Drill</h2>
+        <h2 style="margin: 0 0 8px; font-size: 28px; font-weight: 800; color: var(--primary);">Knowledge check</h2>
         <p style="font-size: 16px; color: var(--muted); margin-bottom: 32px;">Answer correctly to unlock the next step.</p>
         
         <div id="drill-questions" style="display: flex; flex-direction: column; gap: 32px; margin-bottom: 32px;"></div>
         
         <button id="submit-drill-btn" class="btn btn-primary" style="font-size: 16px;">Submit Answers</button>
-        <div id="drill-result" style="display: none; text-align: center; margin-top: 20px; font-weight: 600; font-size: 16px;"></div>
+        <div id="drill-result" style="display: none; text-align: center; margin-top: 20px; font-weight: 600; font-size: 16px;" role="status" aria-live="polite"></div>
       </div>
     </div>
 

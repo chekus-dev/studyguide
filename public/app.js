@@ -603,7 +603,7 @@ async function initRoadmap() {
     }
 
     $("#drill-modal").style.display = "flex";
-    $("#drill-questions").innerHTML = "<p style='text-align:center; color: var(--muted);'>Generating drill... (Max 30s)</p>";
+    $("#drill-questions").innerHTML = "<p style='text-align:center; color: var(--muted);'>Generating drill... (up to 25s)</p>";
     $("#drill-result").style.display = "none";
     $("#submit-drill-btn").style.display = "none";
     
@@ -684,6 +684,7 @@ async function initRoadmap() {
         });
         
         $("#drill-result").style.display = "block";
+        $("#drill-result").classList.remove("drill-result-success");
         
         if (!allSelected) {
           $("#drill-result").innerHTML = `<span style="color: #EF4444;">Please answer all questions.</span>`;
@@ -695,13 +696,15 @@ async function initRoadmap() {
           if (hasNextStep) {
             state.activeStep++;
             saveState();
-            $("#drill-result").textContent = `Perfect. You got ${correct}/${qDivs.length}. Step ${state.activeStep + 1} is now unlocked.`;
+            $("#drill-result").classList.add("drill-result-success");
+            $("#drill-result").textContent = `🎉 Congratulations! You passed with ${correct}/${qDivs.length} correct. Step ${state.activeStep + 1} is unlocked.`;
             $("#submit-drill-btn").textContent = `Continue to Step ${state.activeStep + 1}`;
             $("#submit-drill-btn").onclick = () => window.location.reload();
           } else {
             state.activeStep = state.steps.length;
             saveState();
-            $("#drill-result").textContent = `Perfect. You got ${correct}/${qDivs.length}. You completed the course.`;
+            $("#drill-result").classList.add("drill-result-success");
+            $("#drill-result").textContent = `🎉 Congratulations! You passed with ${correct}/${qDivs.length} correct and completed the course!`;
             $("#submit-drill-btn").textContent = "Finish course";
             $("#submit-drill-btn").onclick = () => {
               state.topic = "";

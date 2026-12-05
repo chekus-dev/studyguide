@@ -30,6 +30,8 @@ const GEMINI_API_KEYS = readApiKeyList("GEMINI_API_KEYS", "GEMINI_API_KEY");
 const DEEPSEEK_API_KEYS = readApiKeyList("DEEPSEEK_API_KEYS", "DEEPSEEK_API_KEY");
 const DEEPGRAM_API_KEYS = readApiKeyList("DEEPGRAM_API_KEYS", "DEEPGRAM_API_KEY");
 const geminiClients = GEMINI_API_KEYS.map((key) => new GoogleGenerativeAI(key));
+const DRILL_REQUEST_TIMEOUT_MS = 24000;
+const DRILL_GEMINI_ATTEMPT_TIMEOUT_MS = 8000;
 
 let MODEL_POOL = ['gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-pro'];
 
@@ -85,7 +87,7 @@ fetchAvailableModels();
 
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-async function generateWithDeepSeek(messages, jsonOutput = false, apiKey) {
+async function generateWithDeepSeek(messages, jsonOutput = false, apiKey, timeoutMs = 30000) {
   if (!apiKey) {
     throw new Error("No DeepSeek API key was supplied");
   }
@@ -102,7 +104,7 @@ async function generateWithDeepSeek(messages, jsonOutput = false, apiKey) {
       thinking: { type: "disabled" },
       ...(jsonOutput ? { response_format: { type: "json_object" } } : {})
     }),
-    signal: AbortSignal.timeout(30000)
+    signal: AbortSignal.timeout(timeoutMs)
   });
 
   let result;
@@ -460,8 +462,9 @@ app.post('/drill', async (req, res) => {
       .filter(Boolean)
     : [];
   const previousQuestionKeys = new Set(previousQuestions.map(normalizeDrillQuestion));
-  const modelName = MODEL_POOL[0] || "gemini-1.5-flash";
   const subjectName = getSubjectName(subject);
+  const deadline = Date.now() + DRILL_REQUEST_TIMEOUT_MS;
+  const remainingTime = () => Math.max(0, deadline - Date.now());
 
   const prompt = `Create exactly 3 strict, substantive multiple-choice questions for a Nigerian ${level || "student"} taking ${subjectName}.
   Test the student's understanding of this specific lesson step: "${step}".
@@ -482,13 +485,15 @@ app.post('/drill', async (req, res) => {
   - Keep each question and option concise.`;
 
   let lastError = null;
-  for (const geminiClient of geminiClients) {
+  const geminiAttempts = geminiClients.flatMap((geminiClient) =>
+    MODEL_POOL.map((modelName) => ({ geminiClient, modelName }))
+  );
+  for (const { geminiClient, modelName } of geminiAttempts) {
+    const timeoutMs = Math.min(DRILL_GEMINI_ATTEMPT_TIMEOUT_MS, remainingTime());
+    if (timeoutMs === 0) break;
     try {
       const model = geminiClient.getGenerativeModel({ model: modelName });
-      const result = await Promise.race([
-        model.generateContent(prompt),
-        new Promise((_, reject) => setTimeout(() => reject(new Error("Drill generation timed out")), 25000))
-      ]);
+      const result = await model.generateContent(prompt, { timeout: timeoutMs });
       return res.json(parseDrillQuestions(result.response.text(), previousQuestionKeys));
     } catch (error) {
       lastError = error;
@@ -496,11 +501,13 @@ app.post('/drill', async (req, res) => {
   }
 
   for (const apiKey of DEEPSEEK_API_KEYS) {
+    const timeoutMs = remainingTime();
+    if (timeoutMs === 0) break;
     try {
       const text = await generateWithDeepSeek([
         { role: "system", content: "Return only the JSON array requested by the user, with no markdown or extra text." },
         { role: "user", content: prompt }
-      ], false, apiKey);
+      ], false, apiKey, timeoutMs);
       return res.json(parseDrillQuestions(text, previousQuestionKeys));
     } catch (error) {
       lastError = error;

@@ -472,7 +472,7 @@ function initHome() {
       if (!course) return;
       state = { ...course, busy: false };
       saveState();
-      window.location.assign("/roadmap.html");
+      window.location.assign("/roadmap");
       return;
     }
 
@@ -502,7 +502,7 @@ function initHome() {
     progressTrack.setAttribute("aria-valuenow", String(percent));
     progressTrack.setAttribute("aria-valuetext", `${percent}% complete`);
     $("#active-course-step").textContent = `Currently on Step ${state.activeStep + 1} of ${state.steps.length}`;
-    $("#resume-btn").addEventListener("click", () => window.location.assign("/roadmap.html"));
+    $("#resume-btn").addEventListener("click", () => window.location.assign("/roadmap"));
   } else {
     $("#active-course-card").hidden = true;
     $("#empty-course-card").hidden = false;
@@ -541,7 +541,7 @@ function initHome() {
       }
 
       saveState(); 
-      window.location.assign("/roadmap.html");
+      window.location.assign("/roadmap");
     } catch (e) { 
       setHomeStatus(`We couldn't create the lesson plan. ${e.message}`, "error");
       $("#start-learning").disabled = false; 
@@ -598,7 +598,7 @@ async function initRoadmap() {
   $("#mark-complete-btn").addEventListener("click", () => {
     if (!Array.isArray(state.reviewPassed) || !state.reviewPassed[state.activeStep]) {
       saveState();
-      window.location.assign("/review.html");
+      window.location.assign("/review");
       return;
     }
 
@@ -729,7 +729,7 @@ async function initRoadmap() {
               content: `I just failed the drill for the step: "${state.steps[state.activeStep]}". Can you please explain this specific concept to me again in simpler terms?` 
             });
             saveState();
-            window.location.assign("/tutor.html");
+            window.location.assign("/tutor");
           };
         }
       };
@@ -772,7 +772,7 @@ async function initRoadmap() {
 
   $("#start-tutor").addEventListener("click", () => {
     if (state.history.length === 0) state.pendingQuizStart = true;
-    saveState(); window.location.assign("/tutor.html");
+    saveState(); window.location.assign("/tutor");
   });
 }
 
@@ -1010,7 +1010,7 @@ async function initTutor() {
     });
   }
   if ($("#check-attempt")) $("#check-attempt").addEventListener("click", async () => {
-    window.location.assign("/review.html");
+    window.location.assign("/review");
   });
   anotherHint.addEventListener("click", async () => { 
     if (state.hintCount >= 4) return;
@@ -1070,7 +1070,7 @@ async function initReview() {
     status.textContent = "This step's compulsory review has already passed.";
   }
 
-  back.addEventListener("click", () => window.location.assign("/roadmap.html"));
+  back.addEventListener("click", () => window.location.assign("/roadmap"));
 
   submit.addEventListener("click", async () => {
     const attempt = answer.value.trim();
@@ -1114,7 +1114,7 @@ async function initReview() {
         continueButton.type = "button";
         continueButton.className = "btn btn-primary";
         continueButton.textContent = "Continue to Step Drill";
-        continueButton.addEventListener("click", () => window.location.assign("/roadmap.html"));
+        continueButton.addEventListener("click", () => window.location.assign("/roadmap"));
         status.append(feedback, continueButton);
       } else {
         status.className = "review-result error";

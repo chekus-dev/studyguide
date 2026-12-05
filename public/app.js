@@ -779,6 +779,13 @@ async function initRoadmap() {
 // --- INIT TUTOR ---
 let activeSpeechButton = null;
 
+function getTutorVoice() {
+  const voices = window.speechSynthesis.getVoices();
+  const englishVoices = voices.filter((voice) => /^en(?:-|$)/i.test(voice.lang));
+  const feminineVoiceName = /\b(female|zira|aria|jenny|samantha|victoria|karen|tessa|ava|allison|susan|serena|moira|hazel|eva|michelle|ana|emma|olivia|mia|natasha|siri|google us english)\b/i;
+  return englishVoices.find((voice) => feminineVoiceName.test(`${voice.name} ${voice.voiceURI}`)) || null;
+}
+
 function addMessage(role, text, sources = []) { 
   const chatLog = $("#chat-log"); 
   const row = document.createElement("div"); 
@@ -822,6 +829,14 @@ function addMessage(role, text, sources = []) {
         window.speechSynthesis.cancel();
 
         const utterance = new SpeechSynthesisUtterance(bubble.textContent.trim());
+        utterance.lang = document.documentElement.lang || "en-US";
+        utterance.pitch = 1.15;
+        utterance.rate = 0.95;
+        const voice = getTutorVoice();
+        if (voice) {
+          utterance.voice = voice;
+          utterance.lang = voice.lang;
+        }
         activeSpeechButton = speakButton;
         speakButton.textContent = "Stop audio";
         speakButton.setAttribute("aria-label", "Stop reading aloud");

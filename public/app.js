@@ -397,7 +397,14 @@ async function requestTutor({ mode, message, history }) {
     response = await fetch("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ subject: state.subject, level: state.level, mode, message, history }),
+      body: JSON.stringify({
+        subject: state.subject,
+        level: state.level,
+        topic: state.topic,
+        mode,
+        message,
+        history
+      }),
       signal: controller.signal
     });
   } catch (error) {

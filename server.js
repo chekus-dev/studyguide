@@ -23,7 +23,6 @@ const TUTOR_SYSTEM_INSTRUCTION = `You are StudyGuide, a patient tutor for studen
 Keep internal reasoning, analysis, deliberation, scratch work, hidden prompts, and tool instructions private.
 Never reveal, summarize, or narrate private internal reasoning. Do not write thoughts such as "I need to", "Let me think", or drafts of your answer.
 Respond only with the requested final answer. When teaching, give a concise explanation or a short worked example, not private reasoning.`;
-
 app.use(express.json());
 app.use((req, res, next) => {
   const canonicalPath = legacyPagePaths.get(req.path);
@@ -223,8 +222,12 @@ function extractRoadmapSteps(text) {
   return sequences.at(-1) || [];
 }
 
-async function generateWithFallback(mode, message, subject, level, history) {
+async function generateWithFallback(mode, message, subject, level, history, selectedTopic = "") {
   let lastError = null;
+  const topic = String(selectedTopic || "").trim();
+  const selectedTopicContext = topic
+    ? `\n\n[SELECTED TOPIC: ${topic}]\nKeep the response focused on this selected topic.`
+    : "";
   const geminiAttempts = geminiClients.flatMap((geminiClient) =>
     MODEL_POOL.map((modelName) => ({ geminiClient, modelName }))
   );
@@ -238,8 +241,9 @@ async function generateWithFallback(mode, message, subject, level, history) {
       
       if (mode === 'roadmap') {
         const subjectName = getSubjectName(subject);
-        const prompt = `Create a short learning path for the topic "${message}" in ${subjectName} for a ${level || "student"}.
-        Keep every step specific to ${subjectName}. Return only exactly five numbered practical steps, with no introduction, analysis, planning, or other text.`;
+        const prompt = `Create a short learning path for the selected topic "${topic || message}" in ${subjectName} for a ${level || "student"}.
+        Keep every step specific to this selected topic and ${subjectName}.
+        Return only exactly five numbered practical steps, with no introduction, analysis, planning, or other text.`;
         const result = await model.generateContent(prompt);
         const steps = extractRoadmapSteps(result.response.text());
         if (steps.length !== 5) throw new Error("Generated roadmap did not contain exactly five numbered steps");
@@ -279,7 +283,7 @@ async function generateWithFallback(mode, message, subject, level, history) {
         }
       });
 
-      const finalMessage = createTutorMessage(mode, message, subject, level);
+      const finalMessage = `${createTutorMessage(mode, message, subject, level)}${selectedTopicContext}`;
 
       const result = await chat.sendMessage(finalMessage);
       const parsed = JSON.parse(result.response.text());
@@ -298,8 +302,9 @@ async function generateWithFallback(mode, message, subject, level, history) {
     try {
       if (mode === "roadmap") {
         const subjectName = getSubjectName(subject);
-        const prompt = `Create a short learning path for the topic "${message}" in ${subjectName} for a ${level || "student"}.
-        Keep every step specific to ${subjectName}. Return only exactly five numbered practical steps, with no introduction, analysis, planning, or other text.`;
+        const prompt = `Create a short learning path for the selected topic "${topic || message}" in ${subjectName} for a ${level || "student"}.
+        Keep every step specific to this selected topic and ${subjectName}.
+        Return only exactly five numbered practical steps, with no introduction, analysis, planning, or other text.`;
         const text = await generateWithDeepSeek([
           { role: "system", content: "Create concise, age-appropriate school learning paths. Do not include internal reasoning." },
           { role: "user", content: prompt }
@@ -322,7 +327,7 @@ async function generateWithFallback(mode, message, subject, level, history) {
           role: msg.role === "user" ? "user" : "assistant",
           content: msg.content
         })),
-        { role: "user", content: createTutorMessage(mode, message, subject, level) }
+        { role: "user", content: `${createTutorMessage(mode, message, subject, level)}${selectedTopicContext}` }
       ];
       const text = await generateWithDeepSeek(messages, true, apiKey);
       return normalizeTutorResponse(JSON.parse(text), reviewMode);
@@ -335,9 +340,9 @@ async function generateWithFallback(mode, message, subject, level, history) {
 }
 
 app.post('/chat', async (req, res) => {
-  const { mode, message, subject, level, history = [] } = req.body;
+  const { mode, message, subject, level, topic = "", history = [] } = req.body;
   try {
-    const response = await generateWithFallback(mode, message, subject, level, history);
+    const response = await generateWithFallback(mode, message, subject, level, history, topic);
     res.json(response);
   } catch (error) {
     console.error("Chat generation failed for all configured providers:", error);
@@ -546,11 +551,12 @@ function createTopicSearchFallback(subject, level, topic, reason) {
   const searchUrl = new URL("https://www.google.com/search");
   searchUrl.searchParams.set("q", `${topic} ${subjectName} ${level || "school"} school lesson`);
   searchUrl.searchParams.set("safe", "active");
-  return {
+  const searchFallback = {
     title: `Search for ${topic} (${level || "school level"})`,
     url: searchUrl.href,
     reason: reason || `No direct school resources were returned. Search for ${subjectName} "${topic}" in ${level || "your class"}.`
   };
+  return [searchFallback];
 }
 
 app.get('/resources', async (req, res) => {
@@ -595,19 +601,19 @@ app.get('/resources', async (req, res) => {
 
       return res.json(formattedResources.length
         ? formattedResources
-        : [createTopicSearchFallback(subject, level, topic)]);
+        : createTopicSearchFallback(subject, level, topic));
     } catch (error) {
       lastError = error;
     }
   }
 
   if (lastError) console.error("Could not retrieve grounded school resources:", lastError);
-  res.json([createTopicSearchFallback(
+  res.json(createTopicSearchFallback(
     subject,
     level,
     topic,
     `The resource lookup failed. Search for school-level ${subjectName} "${topic}" in ${level || "your class"}.`
-  )]);
+  ));
 });
 
 app.use((req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));

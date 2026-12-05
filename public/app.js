@@ -781,8 +781,8 @@ let activeSpeechButton = null;
 
 function getTutorVoice() {
   const voices = window.speechSynthesis.getVoices();
-  const englishVoices = voices.filter((voice) => /^en(?:-|$)/i.test(voice.lang));
-  const feminineVoiceName = /\b(female|zira|aria|jenny|samantha|victoria|karen|tessa|ava|allison|susan|serena|moira|hazel|eva|michelle|ana|emma|olivia|mia|natasha|siri|google us english)\b/i;
+  const englishVoices = voices.filter((voice) => /^en(?:[-_]|$)/i.test(voice.lang));
+  const feminineVoiceName = /\b(female\d*|f[1-5]|woman|grandma|grandmother|mother|mom|zira|aria|jenny|samantha|victoria|karen|tessa|ava|allison|susan|serena|moira|hazel|eva|michelle|ana|emma|olivia|mia|natasha|siri|google us english)\b/i;
   return englishVoices.find((voice) => feminineVoiceName.test(`${voice.name} ${voice.voiceURI}`)) || null;
 }
 

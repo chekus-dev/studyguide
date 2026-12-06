@@ -340,7 +340,7 @@ function initTutorChatHeightResizer() {
   const resizer = $("#tutor-chat-height-resizer");
   const chat = $("#tutor-chat-panel");
   const root = document.documentElement;
-  const minHeight = 320;
+  const minHeight = 400;
   let chatHeight = Number(localStorage.getItem("study-guide-tutor-chat-height"));
 
   const maxHeight = () => Math.max(minHeight, window.innerHeight * 3);
@@ -378,10 +378,10 @@ function initTutorChatHeightResizer() {
   resizer.addEventListener("keydown", (event) => {
     if (event.key === "Home") {
       event.preventDefault();
-      applyHeight(window.innerHeight - 48);
+      applyHeight(window.innerHeight - 60);
     } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       event.preventDefault();
-      applyHeight(chatHeight + (event.key === "ArrowUp" ? 40 : -40));
+      applyHeight(chatHeight + (event.key === "ArrowUp" ? 60 : -60));
     } else {
       return;
     }
@@ -728,8 +728,7 @@ async function initRoadmap() {
         } else {
           $("#drill-result").innerHTML = `<span style="color: #EF4444;">You got ${correct}/${qDivs.length}. You must pass to proceed.</span>`;
           $("#submit-drill-btn").textContent = "Review with AI Tutor";
-          $("#submit-drill-btn").style.background = "var(--primary)";
-          
+
           $("#submit-drill-btn").onclick = () => {
             state.history.push({ 
               role: "user", 
@@ -784,6 +783,115 @@ async function initRoadmap() {
 }
 
 // --- INIT TUTOR ---
+function initVoiceInput({ button, input, status, canStart, onLockChange }) {
+  let recorder = null;
+  let mediaStream = null;
+  let recordingChunks = [];
+  let recordingTimeout = null;
+
+  const setRecording = (recording) => {
+    button.classList.toggle("is-recording", recording);
+    const label = recording ? "Stop voice recording" : "Start voice input";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+  };
+
+  button.addEventListener("click", async () => {
+    if (button.disabled) return;
+    if (recorder?.state === "recording") {
+      recorder.stop();
+      return;
+    }
+    if (canStart && !canStart()) return;
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      status.textContent = "Voice input is not supported in this browser. You can type instead.";
+      return;
+    }
+
+    button.disabled = true;
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = typeof MediaRecorder.isTypeSupported === "function"
+        ? ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((type) => MediaRecorder.isTypeSupported(type))
+        : "";
+      recorder = mimeType ? new MediaRecorder(mediaStream, { mimeType }) : new MediaRecorder(mediaStream);
+      recordingChunks = [];
+      let recordingFailed = false;
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) recordingChunks.push(event.data);
+      };
+      recorder.onerror = () => {
+        recordingFailed = true;
+        status.textContent = "Microphone recording failed. Please try again.";
+        if (recorder.state === "recording") recorder.stop();
+      };
+      recorder.onstop = async () => {
+        if (recordingTimeout) clearTimeout(recordingTimeout);
+        mediaStream?.getTracks().forEach((track) => track.stop());
+        mediaStream = null;
+        setRecording(false);
+        button.disabled = true;
+        onLockChange?.(true);
+
+        if (recordingFailed) {
+          button.disabled = false;
+          onLockChange?.(false);
+          return;
+        }
+
+        const audio = new Blob(recordingChunks, { type: recorder.mimeType || "audio/webm" });
+        if (!audio.size) {
+          status.textContent = "No audio was recorded. Please try again.";
+          button.disabled = false;
+          onLockChange?.(false);
+          return;
+        }
+
+        status.textContent = "Transcribing your recording...";
+        try {
+          const response = await fetch("/transcribe", {
+            method: "POST",
+            headers: { "Content-Type": audio.type || "audio/webm" },
+            body: audio
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(result.error || "Voice transcription failed. Please try again.");
+          if (typeof result.transcript !== "string") throw new Error("The transcription service returned an invalid response.");
+          if (!result.transcript.trim()) {
+            status.textContent = "No speech was recognized. Please try again or type instead.";
+            return;
+          }
+          input.value = [input.value.trim(), result.transcript.trim()].filter(Boolean).join(" ");
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          input.focus();
+          status.textContent = "Transcription added. Review it before sending.";
+        } catch (error) {
+          status.textContent = error.message || "Voice transcription failed. Please try again.";
+        } finally {
+          button.disabled = false;
+          onLockChange?.(false);
+        }
+      };
+
+      recorder.start();
+      button.disabled = false;
+      setRecording(true);
+      onLockChange?.(true);
+      status.textContent = "Recording... Select the microphone again to stop.";
+      recordingTimeout = setTimeout(() => {
+        if (recorder?.state === "recording") recorder.stop();
+      }, 60000);
+    } catch (error) {
+      mediaStream?.getTracks().forEach((track) => track.stop());
+      mediaStream = null;
+      button.disabled = false;
+      status.textContent = error.name === "NotAllowedError"
+        ? "Allow microphone access in your browser to use voice input."
+        : "Could not start the microphone. Check your browser permissions and try again.";
+    }
+  });
+}
+
 let activeSpeechButton = null;
 
 function getTutorVoice() {
@@ -793,72 +901,69 @@ function getTutorVoice() {
   return englishVoices.find((voice) => feminineVoiceName.test(`${voice.name} ${voice.voiceURI}`)) || null;
 }
 
-function addMessage(role, text, sources = []) { 
-  const chatLog = $("#chat-log"); 
-  const row = document.createElement("div"); 
-  row.className = `message ${role}`; 
-
-  if (role !== "error") {
-    const label = document.createElement("span");
-    label.className = "message-label";
-    label.textContent = role === "user" ? "You" : "AI Tutor";
-    row.append(label);
+function createSpeakButton(bubble) {
+  const speakButton = document.createElement("button");
+  speakButton.className = "message-speak";
+  speakButton.type = "button";
+  speakButton.textContent = "Read aloud";
+  speakButton.setAttribute("aria-label", "Read tutor response aloud");
+  if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
+    speakButton.disabled = true;
+    speakButton.title = "Read aloud is not supported in this browser.";
+    return speakButton;
   }
-  
+  speakButton.addEventListener("click", () => {
+    if (activeSpeechButton === speakButton) {
+      window.speechSynthesis.cancel();
+      activeSpeechButton = null;
+      speakButton.textContent = "Read aloud";
+      speakButton.setAttribute("aria-label", "Read tutor response aloud");
+      return;
+    }
+
+    if (activeSpeechButton) {
+      activeSpeechButton.textContent = "Read aloud";
+      activeSpeechButton.setAttribute("aria-label", "Read tutor response aloud");
+    }
+    window.speechSynthesis.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(bubble.textContent.trim());
+    utterance.lang = document.documentElement.lang || "en-US";
+    utterance.pitch = 1.15;
+    utterance.rate = 0.95;
+    const voice = getTutorVoice();
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+    }
+    activeSpeechButton = speakButton;
+    speakButton.textContent = "Stop audio";
+    speakButton.setAttribute("aria-label", "Stop reading aloud");
+    const resetButton = () => {
+      if (activeSpeechButton !== speakButton) return;
+      activeSpeechButton = null;
+      speakButton.textContent = "Read aloud";
+      speakButton.setAttribute("aria-label", "Read tutor response aloud");
+    };
+    utterance.onend = resetButton;
+    utterance.onerror = resetButton;
+    window.speechSynthesis.speak(utterance);
+  });
+  return speakButton;
+}
+
+function addMessage(role, text, sources = []) {
+  const chatLog = $("#chat-log");
+  const row = document.createElement("div");
+  row.className = `message ${role}`;
+
   const bubble = document.createElement("div");
   bubble.className = "chat-bubble"; 
   renderMarkdown(bubble, text); 
   row.append(bubble);
 
   if (role === "tutor" || role === "assistant") {
-    const speakButton = document.createElement("button");
-    speakButton.className = "message-speak";
-    speakButton.type = "button";
-    speakButton.textContent = "Read aloud";
-    speakButton.setAttribute("aria-label", "Read tutor response aloud");
-    if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
-      speakButton.disabled = true;
-      speakButton.title = "Read aloud is not supported in this browser.";
-    } else {
-      speakButton.addEventListener("click", () => {
-        if (activeSpeechButton === speakButton) {
-          window.speechSynthesis.cancel();
-          activeSpeechButton = null;
-          speakButton.textContent = "Read aloud";
-          speakButton.setAttribute("aria-label", "Read tutor response aloud");
-          return;
-        }
-
-        if (activeSpeechButton) {
-          activeSpeechButton.textContent = "Read aloud";
-          activeSpeechButton.setAttribute("aria-label", "Read tutor response aloud");
-        }
-        window.speechSynthesis.cancel();
-
-        const utterance = new SpeechSynthesisUtterance(bubble.textContent.trim());
-        utterance.lang = document.documentElement.lang || "en-US";
-        utterance.pitch = 1.15;
-        utterance.rate = 0.95;
-        const voice = getTutorVoice();
-        if (voice) {
-          utterance.voice = voice;
-          utterance.lang = voice.lang;
-        }
-        activeSpeechButton = speakButton;
-        speakButton.textContent = "Stop audio";
-        speakButton.setAttribute("aria-label", "Stop reading aloud");
-        const resetButton = () => {
-          if (activeSpeechButton !== speakButton) return;
-          activeSpeechButton = null;
-          speakButton.textContent = "Read aloud";
-          speakButton.setAttribute("aria-label", "Read tutor response aloud");
-        };
-        utterance.onend = resetButton;
-        utterance.onerror = resetButton;
-        window.speechSynthesis.speak(utterance);
-      });
-    }
-    row.append(speakButton);
+    row.append(createSpeakButton(bubble));
   }
 
   if (sources && sources.length > 0) {
@@ -886,7 +991,7 @@ async function initTutor() {
   if (!state.topic) { window.location.assign("/"); return; }
   $("#tutor-context").textContent = `${getSubjectLabel(state.subject)} · ${state.level || "Class level not set"}`;
   
-  const chatLog = $("#chat-log"), answerInput = $("#answer-input"), sendAnswer = $("#send-answer"), voiceInput = $("#voice-input"), anotherHint = $("#another-hint"), chatProgress = $("#chat-progress"), chatStatus = $("#chat-status");
+  const chatLog = $("#chat-log"), answerInput = $("#answer-input"), sendAnswer = $("#send-answer"), voiceInput = $("#voice-input"), anotherHint = $("#another-hint"), findVideos = $("#find-videos"), chatProgress = $("#chat-progress"), chatStatus = $("#chat-status");
   
   if (state.history.length > 0) {
     state.history.forEach(msg => addMessage(msg.role === 'user' ? 'user' : 'tutor', msg.content));
@@ -910,116 +1015,128 @@ async function initTutor() {
   const updateHints = () => {
     chatProgress.innerHTML = ""; 
     chatProgress.setAttribute("aria-valuenow", String(Math.min(4, Math.max(0, state.hintCount))));
-    for (let i = 0; i < 4; i++) { 
-      const span = document.createElement("span"); 
-      if (i < state.hintCount) span.style.background = "var(--primary)"; 
-      else span.style.background = "var(--line)";
-      span.style.height = "6px"; span.style.flex = "1"; span.style.borderRadius = "10px";
-      chatProgress.append(span); 
+    for (let i = 0; i < 4; i++) {
+      const span = document.createElement("span");
+      span.style.background = i < state.hintCount ? "#101112" : "#e5e7eb";
+      chatProgress.append(span);
     }
     anotherHint.disabled = state.hintCount >= 4 || state.busy;
   };
   updateHints();
-  
-  $("#answer-form").addEventListener("submit", (e) => { e.preventDefault(); sendChat(answerInput.value, "chat"); });
-  let recorder = null;
-  let mediaStream = null;
-  let recordingChunks = [];
-  let recordingTimeout = null;
-  voiceInput.addEventListener("click", async () => {
-    if (state.busy) return;
-    if (recorder?.state === "recording") {
-      recorder.stop();
-      return;
-    }
-    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-      chatStatus.textContent = "Voice input is not supported in this browser. You can type your question instead.";
-      return;
-    }
 
-    voiceInput.disabled = true;
-    try {
-      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mimeType = typeof MediaRecorder.isTypeSupported === "function"
-        ? ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((type) => MediaRecorder.isTypeSupported(type))
-        : "";
-      recorder = mimeType ? new MediaRecorder(mediaStream, { mimeType }) : new MediaRecorder(mediaStream);
-      recordingChunks = [];
-      let recordingFailed = false;
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) recordingChunks.push(event.data);
-      };
-      recorder.onerror = () => {
-        recordingFailed = true;
-        chatStatus.textContent = "Microphone recording failed. Please try again.";
-        if (recorder.state === "recording") recorder.stop();
-      };
-      recorder.onstop = async () => {
-        if (recordingTimeout) clearTimeout(recordingTimeout);
-        mediaStream?.getTracks().forEach((track) => track.stop());
-        mediaStream = null;
-        voiceInput.classList.remove("is-recording");
-        voiceInput.setAttribute("aria-label", "Start voice input");
-        voiceInput.title = "Start voice input";
-        voiceInput.disabled = true;
-        sendAnswer.disabled = true;
+  const addVideoResults = (data) => {
+    const row = document.createElement("div");
+    row.className = "message tutor";
+    const bubble = document.createElement("div");
+    bubble.className = "chat-bubble chat-video-bubble";
 
-        if (recordingFailed) {
-          voiceInput.disabled = state.busy;
-          sendAnswer.disabled = state.busy;
-          return;
-        }
+    const intro = document.createElement("p");
+    intro.className = "chat-video-intro";
+    bubble.append(intro);
 
-        const audio = new Blob(recordingChunks, { type: recorder.mimeType || "audio/webm" });
-        if (!audio.size) {
-          chatStatus.textContent = "No audio was recorded. Please try again.";
-          voiceInput.disabled = state.busy;
-          sendAnswer.disabled = state.busy;
-          return;
-        }
+    const videos = Array.isArray(data.videos) ? data.videos : [];
+    if (videos.length) {
+      intro.textContent = `Video lessons for ${state.topic} (${getSubjectLabel(state.subject)}, ${state.level || "your class"}):`;
+      const frameSlot = document.createElement("div");
+      frameSlot.className = "chat-video-frame";
+      frameSlot.hidden = true;
+      const list = document.createElement("div");
+      list.className = "chat-video-list";
 
-        chatStatus.textContent = "Transcribing your recording...";
-        try {
-          const response = await fetch("/transcribe", {
-            method: "POST",
-            headers: { "Content-Type": audio.type || "audio/webm" },
-            body: audio
+      videos.forEach((video) => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "video-card chat-video-card";
+
+        const thumb = document.createElement("img");
+        thumb.src = `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`;
+        thumb.alt = "";
+        thumb.loading = "lazy";
+
+        const copy = document.createElement("span");
+        copy.className = "video-card-copy";
+        const title = document.createElement("strong");
+        title.textContent = video.title;
+        const meta = document.createElement("small");
+        meta.textContent = "YouTube";
+        copy.append(title, meta);
+
+        card.append(thumb, copy);
+        card.addEventListener("click", () => {
+          frameSlot.innerHTML = "";
+          const frame = document.createElement("iframe");
+          frame.src = `https://www.youtube-nocookie.com/embed/${video.id}?rel=0`;
+          frame.title = video.title;
+          frame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+          frame.allowFullscreen = true;
+          frame.referrerPolicy = "strict-origin-when-cross-origin";
+          frameSlot.append(frame);
+          frameSlot.hidden = false;
+          list.querySelectorAll(".video-card").forEach((item) => {
+            item.classList.toggle("active", item === card);
           });
-          const result = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(result.error || "Voice transcription failed. Please try again.");
-          if (typeof result.transcript !== "string") throw new Error("The transcription service returned an invalid response.");
-          if (!result.transcript.trim()) {
-            chatStatus.textContent = "No speech was recognized. Please try again or type your question.";
-            return;
-          }
-          answerInput.value = [answerInput.value.trim(), result.transcript.trim()].filter(Boolean).join(" ");
-          answerInput.focus();
-          chatStatus.textContent = "Transcription added. Review it before sending.";
-        } catch (error) {
-          chatStatus.textContent = error.message || "Voice transcription failed. Please try again.";
-        } finally {
-          voiceInput.disabled = state.busy;
-          sendAnswer.disabled = state.busy;
-        }
-      };
+          frameSlot.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+        list.append(card);
+      });
 
-      recorder.start();
-      voiceInput.disabled = false;
-      voiceInput.classList.add("is-recording");
-      voiceInput.setAttribute("aria-label", "Stop voice recording");
-      voiceInput.title = "Stop voice recording";
-      sendAnswer.disabled = true;
-      chatStatus.textContent = "Recording... Select the microphone again to stop.";
-      recordingTimeout = setTimeout(() => {
-        if (recorder?.state === "recording") recorder.stop();
-      }, 60000);
+      bubble.append(frameSlot, list);
+    } else {
+      intro.textContent = data.reason === "unavailable"
+        ? "Video search is temporarily unavailable. You can search YouTube directly:"
+        : `I couldn't find video lessons for ${state.topic} right now. Try different words or search YouTube directly:`;
+      const link = document.createElement("a");
+      link.className = "panel-text-link";
+      link.href = data.searchUrl || `https://www.youtube.com/results?search_query=${encodeURIComponent(`${state.topic} ${state.level || ""} lesson`)}`;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Search on YouTube ↗";
+      bubble.append(link);
+    }
+
+    row.append(bubble);
+    chatLog.append(row);
+    chatLog.scrollTop = chatLog.scrollHeight;
+  };
+
+  findVideos.addEventListener("click", async () => {
+    if (state.busy) return;
+    state.busy = true;
+    findVideos.disabled = true;
+    anotherHint.disabled = true;
+    sendAnswer.disabled = true;
+    voiceInput.disabled = true;
+    chatStatus.innerHTML = '<span class="typing-indicator"><i></i><i></i><i></i><span>Finding videos</span></span>';
+
+    try {
+      const params = new URLSearchParams({
+        subject: state.subject,
+        level: state.level || "",
+        topic: state.topic
+      });
+      const response = await fetch(`/video-search?${params}`);
+      if (!response.ok) throw new Error("Video search failed. Please try again.");
+      addVideoResults(await response.json());
     } catch (error) {
-      mediaStream?.getTracks().forEach((track) => track.stop());
-      mediaStream = null;
-      voiceInput.disabled = state.busy;
-      chatStatus.textContent = error.name === "NotAllowedError"
-        ? "Allow microphone access in your browser to use voice input."
-        : "Could not start the microphone. Check your browser permissions and try again.";
+      addMessage("error", `Could not find videos: ${error.message}`);
+    } finally {
+      state.busy = false;
+      findVideos.disabled = false;
+      anotherHint.disabled = state.hintCount >= 4;
+      sendAnswer.disabled = false;
+      voiceInput.disabled = false;
+      chatStatus.textContent = "";
+    }
+  });
+
+  $("#answer-form").addEventListener("submit", (e) => { e.preventDefault(); sendChat(answerInput.value, "chat"); });
+  initVoiceInput({
+    button: voiceInput,
+    input: answerInput,
+    status: chatStatus,
+    canStart: () => !state.busy,
+    onLockChange: (locked) => {
+      sendAnswer.disabled = locked || state.busy;
     }
   });
   const suggestions = $("#chat-suggestions");
@@ -1047,6 +1164,7 @@ async function sendChat(message, mode, showUser = true) {
   if (showUser) addMessage("user", message); 
   state.busy = true; 
   $("#send-answer").disabled = true; $("#voice-input").disabled = true; $("#another-hint").disabled = true;
+  if ($("#find-videos")) $("#find-videos").disabled = true;
   $("#chat-status").innerHTML = '<span class="typing-indicator"><i></i><i></i><i></i><span>Thinking</span></span>';
   $("#answer-input").value = "";
   
@@ -1065,7 +1183,8 @@ async function sendChat(message, mode, showUser = true) {
     state.busy = false; 
     $("#send-answer").disabled = false; $("#voice-input").disabled = false;
     $("#chat-status").textContent = ""; 
-    if ($("#another-hint")) $("#another-hint").disabled = state.hintCount >= 4; 
+    if ($("#another-hint")) $("#another-hint").disabled = state.hintCount >= 4;
+    if ($("#find-videos")) $("#find-videos").disabled = false;
   }
 }
 
@@ -1075,37 +1194,94 @@ async function initReview() {
     return;
   }
 
+  const form = $("#review-form");
   const answer = $("#review-answer");
   const submit = $("#submit-review");
+  const voice = $("#review-voice");
   const back = $("#back-to-roadmap");
   const status = $("#review-status");
+  const log = $("#review-log");
   const step = state.steps[state.activeStep];
 
   $("#review-course-context").textContent = `${getSubjectLabel(state.subject)} · ${state.level || "Class level not set"} · ${state.topic}`;
-  $("#review-title").textContent = `Submit step ${state.activeStep + 1}: what you learned`;
-  $("#review-step").textContent = step;
 
-  if (Array.isArray(state.reviewPassed) && state.reviewPassed[state.activeStep]) {
-    answer.disabled = true;
-    submit.disabled = true;
-    status.className = "review-result success";
-    status.textContent = "This step's compulsory review has already passed.";
+  const addReviewMessage = (role, text) => {
+    const row = document.createElement("div");
+    row.className = `message ${role}`;
+    const bubble = document.createElement("div");
+    bubble.className = "chat-bubble";
+    renderMarkdown(bubble, text);
+    row.append(bubble);
+    if (role === "tutor") row.append(createSpeakButton(bubble));
+    log.append(row);
+    log.scrollTop = log.scrollHeight;
+    return row;
+  };
+
+  const addContinueButton = (row) => {
+    const continueButton = document.createElement("button");
+    continueButton.type = "button";
+    continueButton.className = "btn btn-primary review-continue";
+    continueButton.textContent = "Continue to Step Drill";
+    continueButton.addEventListener("click", () => window.location.assign("/roadmap"));
+    row.append(continueButton);
+  };
+
+  const setBusy = (busy) => {
+    submit.disabled = busy;
+    voice.disabled = busy;
+    answer.disabled = busy;
+  };
+
+  addReviewMessage(
+    "tutor",
+    `**Submit step ${state.activeStep + 1}: ${step}**\n\nExplain the concept in your own words or paste your completed attempt. I'll check it before you move on.`
+  );
+
+  const alreadyPassed = Array.isArray(state.reviewPassed) && state.reviewPassed[state.activeStep];
+  if (alreadyPassed) {
+    const passedRow = addReviewMessage("tutor", "This step's compulsory review has already passed.");
+    addContinueButton(passedRow);
+    setBusy(true);
   }
+
+  const autoGrow = () => {
+    answer.style.height = "auto";
+    answer.style.height = `${Math.min(answer.scrollHeight, 140)}px`;
+  };
+  answer.addEventListener("input", autoGrow);
+  answer.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      if (!submit.disabled) form.requestSubmit();
+    }
+  });
+
+  initVoiceInput({
+    button: voice,
+    input: answer,
+    status,
+    canStart: () => !submit.disabled,
+    onLockChange: (locked) => {
+      submit.disabled = locked || Boolean(state.reviewPassed?.[state.activeStep]);
+    }
+  });
 
   back.addEventListener("click", () => window.location.assign("/roadmap"));
 
-  submit.addEventListener("click", async () => {
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
     const attempt = answer.value.trim();
     if (!attempt) {
-      status.className = "review-result error";
-      status.textContent = "Please submit an explanation or completed attempt.";
+      status.textContent = "Please write an explanation or completed attempt first.";
       answer.focus();
       return;
     }
 
-    submit.disabled = true;
-    answer.disabled = true;
-    status.className = "review-result pending";
+    addReviewMessage("user", attempt);
+    answer.value = "";
+    autoGrow();
+    setBusy(true);
     status.textContent = "The tutor is reviewing your work...";
 
     try {
@@ -1128,30 +1304,170 @@ async function initReview() {
       saveState();
 
       if (result.passed) {
-        status.className = "review-result success";
-        status.innerHTML = "";
-        const feedback = document.createElement("p");
-        feedback.textContent = `Review passed. ${result.reply}`;
-        const continueButton = document.createElement("button");
-        continueButton.type = "button";
-        continueButton.className = "btn btn-primary";
-        continueButton.textContent = "Continue to Step Drill";
-        continueButton.addEventListener("click", () => window.location.assign("/roadmap"));
-        status.append(feedback, continueButton);
+        const passedRow = addReviewMessage("tutor", `**Review passed.** ${result.reply}`);
+        addContinueButton(passedRow);
       } else {
-        status.className = "review-result error";
-        status.textContent = `Not passed yet. ${result.reply} Correct your submission and try again.`;
+        addReviewMessage("tutor", `**Not passed yet.** ${result.reply}\n\nCorrect your submission and try again.`);
       }
     } catch (error) {
-      status.className = "review-result error";
-      status.textContent = `Review could not be completed: ${error.message}`;
+      addReviewMessage("error", `Review could not be completed: ${error.message}`);
     } finally {
-      submit.disabled = false;
-      answer.disabled = false;
-      if (state.reviewPassed?.[state.activeStep]) {
-        submit.disabled = true;
-        answer.disabled = true;
-      }
+      status.textContent = "";
+      const passed = Boolean(state.reviewPassed?.[state.activeStep]);
+      setBusy(passed);
+      if (!passed) answer.focus();
+    }
+  });
+}
+
+function initVideos() {
+  const form = $("#video-search-form");
+  const subjectSelect = $("#video-subject");
+  const levelSelect = $("#video-level");
+  const topicInput = $("#video-topic");
+  const status = $("#video-status");
+  const searchLink = $("#video-search-link");
+  const results = $("#video-results");
+  const playerPanel = $("#video-player-panel");
+  const player = $("#video-player");
+  const playerTitle = $("#video-player-title");
+  const playerLink = $("#video-player-link");
+
+  const savedSubject = localStorage.getItem(SUBJECT_PREFERENCE_KEY);
+  if (savedSubject && [...subjectSelect.options].some((option) => option.value === savedSubject)) {
+    subjectSelect.value = savedSubject;
+  } else if (state.subject && [...subjectSelect.options].some((option) => option.value === state.subject)) {
+    subjectSelect.value = state.subject;
+  }
+  levelSelect.value = state.level || "JSS1";
+  if (state.topic) topicInput.value = state.topic;
+
+  subjectSelect.addEventListener("change", () => {
+    localStorage.setItem(SUBJECT_PREFERENCE_KEY, subjectSelect.value);
+  });
+
+  const playVideo = (video) => {
+    player.innerHTML = "";
+    const frame = document.createElement("iframe");
+    frame.src = `https://www.youtube-nocookie.com/embed/${video.id}?rel=0`;
+    frame.title = video.title;
+    frame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+    frame.allowFullscreen = true;
+    frame.loading = "lazy";
+    frame.referrerPolicy = "strict-origin-when-cross-origin";
+    player.append(frame);
+    playerPanel.hidden = false;
+    playerTitle.textContent = video.title;
+    playerLink.href = video.url;
+    results.querySelectorAll(".video-card").forEach((card) => {
+      card.classList.toggle("active", card.dataset.videoId === video.id);
+    });
+    playerPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const renderSearchSuggestions = (suggestions) => {
+    if (!Array.isArray(suggestions)) return;
+    suggestions.forEach((suggestion) => {
+      const card = document.createElement("a");
+      card.className = "video-card video-card-link";
+      card.href = suggestion.url;
+      card.target = "_blank";
+      card.rel = "noopener noreferrer";
+
+      const icon = document.createElement("span");
+      icon.className = "video-search-card-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = "▶";
+
+      const copy = document.createElement("span");
+      copy.className = "video-card-copy";
+      const title = document.createElement("strong");
+      title.textContent = suggestion.label;
+      const meta = document.createElement("small");
+      meta.textContent = "Search on YouTube";
+      copy.append(title, meta);
+
+      card.append(icon, copy);
+      results.append(card);
+    });
+  };
+
+  const renderVideos = (data) => {
+    results.innerHTML = "";
+    if (data.searchUrl) {
+      searchLink.href = data.searchUrl;
+      searchLink.hidden = false;
+    }
+
+    if (!Array.isArray(data.videos) || data.videos.length === 0) {
+      status.textContent = data.reason === "unavailable"
+        ? "Video search is temporarily unavailable. Use one of these YouTube searches instead:"
+        : `No videos were found for "${data.query}". Try different words, or use one of these YouTube searches:`;
+      renderSearchSuggestions(data.suggestions);
+      return;
+    }
+
+    status.textContent = `Found ${data.videos.length} video${data.videos.length === 1 ? "" : "s"} for "${data.query}".`;
+    const subjectLabel = getSubjectLabel(subjectSelect.value);
+
+    data.videos.forEach((video) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "video-card";
+      card.dataset.videoId = video.id;
+
+      const thumb = document.createElement("img");
+      thumb.src = `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`;
+      thumb.alt = "";
+      thumb.loading = "lazy";
+
+      const copy = document.createElement("span");
+      copy.className = "video-card-copy";
+      const title = document.createElement("strong");
+      title.textContent = video.title;
+      const meta = document.createElement("small");
+      meta.textContent = `${subjectLabel} · ${levelSelect.value}`;
+      copy.append(title, meta);
+
+      card.append(thumb, copy);
+      card.addEventListener("click", () => playVideo(video));
+      results.append(card);
+    });
+
+    playVideo(data.videos[0]);
+  };
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const topic = topicInput.value.trim();
+    if (!topic) {
+      status.textContent = "Enter a topic to search for videos.";
+      topicInput.focus();
+      return;
+    }
+
+    localStorage.setItem(SUBJECT_PREFERENCE_KEY, subjectSelect.value);
+    const button = $("#video-search-btn");
+    button.disabled = true;
+    status.textContent = "Searching YouTube for video lessons...";
+    results.innerHTML = "";
+    playerPanel.hidden = true;
+    player.innerHTML = "";
+    searchLink.hidden = true;
+
+    try {
+      const params = new URLSearchParams({
+        subject: subjectSelect.value,
+        level: levelSelect.value,
+        topic
+      });
+      const response = await fetch(`/video-search?${params}`);
+      if (!response.ok) throw new Error("Video search failed. Please try again.");
+      renderVideos(await response.json());
+    } catch (error) {
+      status.textContent = error.message || "Video search failed. Please try again.";
+    } finally {
+      button.disabled = false;
     }
   });
 }
@@ -1193,3 +1509,4 @@ if (page === "home") initHome();
 if (page === "roadmap") initRoadmap(); 
 if (page === "tutor") initTutor();
 if (page === "review") initReview();
+if (page === "videos") initVideos();

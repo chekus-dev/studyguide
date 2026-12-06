@@ -13,6 +13,7 @@ const pageFiles = {
   roadmap: "roadmap.html",
   tutor: "tutor.html",
   review: "review.html",
+  videos: "videos.html",
   help: "help.html"
 };
 const legacyPagePaths = new Map([
@@ -188,6 +189,27 @@ function extractGroundingSources(groundingMetadata) {
     }
   }
   return sources;
+}
+
+function extractYouTubeVideoId(rawUrl) {
+  try {
+    const url = new URL(rawUrl);
+    const host = url.hostname.replace(/^www\./, "").replace(/^m\./, "");
+    let id = null;
+    if (host === "youtu.be") {
+      id = url.pathname.split("/").filter(Boolean)[0] || null;
+    } else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+      if (url.pathname === "/watch") {
+        id = url.searchParams.get("v");
+      } else {
+        const match = url.pathname.match(/^\/(?:embed|shorts|v)\/([A-Za-z0-9_-]+)/);
+        if (match) id = match[1];
+      }
+    }
+    return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
 }
 
 function extractRoadmapSteps(text) {
@@ -614,6 +636,184 @@ app.get('/resources', async (req, res) => {
     topic,
     `The resource lookup failed. Search for school-level ${subjectName} "${topic}" in ${level || "your class"}.`
   ));
+});
+
+function getYouTubeApiKeys() {
+  return [...new Set(
+    [process.env.YOUTUBE_API_KEYS, process.env.YOUTUBE_API_KEY]
+      .flatMap((value) => String(value || "").split(","))
+      .map((key) => key.trim())
+      .filter(Boolean)
+  )];
+}
+
+function extractYouTubeIdsFromText(text) {
+  const ids = [];
+  const pattern = /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/g;
+  const value = String(text || "");
+  let match;
+  while ((match = pattern.exec(value))) {
+    if (!ids.includes(match[1])) ids.push(match[1]);
+  }
+  return ids;
+}
+
+async function lookupYouTubeVideo(id) {
+  try {
+    const url = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}&format=json`;
+    const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!response.ok) return null;
+    const data = await response.json().catch(() => ({}));
+    return { id, title: typeof data.title === "string" ? data.title : null };
+  } catch {
+    return null;
+  }
+}
+
+function withTimeout(promise, ms, message) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message || "Request timed out.")), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+function createVideoSearchSuggestions(subjectName, level, topic, query) {
+  const queries = [
+    query,
+    `${topic} explained`,
+    `${topic} ${subjectName} tutorial`,
+    `${topic} for beginners`
+  ];
+  const seen = new Set();
+  return queries
+    .map((value) => value.replace(/\s+/g, " ").trim())
+    .filter((value) => {
+      const key = value.toLowerCase();
+      if (!value || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 4)
+    .map((value) => ({
+      label: value,
+      url: `https://www.youtube.com/results?search_query=${encodeURIComponent(value)}`
+    }));
+}
+
+async function searchYouTubeVideos(query, apiKey) {
+  const url = new URL("https://www.googleapis.com/youtube/v3/search");
+  url.searchParams.set("part", "snippet");
+  url.searchParams.set("type", "video");
+  url.searchParams.set("maxResults", "8");
+  url.searchParams.set("q", query);
+  url.searchParams.set("safeSearch", "strict");
+  url.searchParams.set("videoEmbeddable", "true");
+  url.searchParams.set("relevanceLanguage", "en");
+  url.searchParams.set("key", apiKey);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`YouTube search failed (${response.status})`);
+  const data = await response.json();
+  return (data.items || []).flatMap((item) => {
+    const id = item.id?.videoId;
+    if (typeof id !== "string" || !/^[A-Za-z0-9_-]{11}$/.test(id)) return [];
+    return [{ id, title: item.snippet?.title || "YouTube video lesson" }];
+  });
+}
+
+app.get('/video-search', async (req, res) => {
+  const subject = String(req.query.subject || "");
+  const subjectName = getSubjectName(subject);
+  const level = String(req.query.level || "");
+  const topic = String(req.query.topic || "").trim();
+  const query = `${topic} ${subjectName} ${level || "school"} lesson`.replace(/\s+/g, " ").trim();
+  const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+  const suggestions = createVideoSearchSuggestions(subjectName, level, topic, query);
+
+  if (!topic) return res.json({ videos: [], searchUrl, query, suggestions });
+
+  let lastError = null;
+  let lookupWorked = false;
+  const seenIds = new Set();
+  const videos = [];
+
+  for (const apiKey of getYouTubeApiKeys()) {
+    try {
+      for (const video of await searchYouTubeVideos(query, apiKey)) {
+        if (seenIds.has(video.id)) continue;
+        seenIds.add(video.id);
+        videos.push({
+          id: video.id,
+          title: video.title,
+          url: `https://www.youtube.com/watch?v=${video.id}`
+        });
+        if (videos.length === 8) break;
+      }
+      if (videos.length) return res.json({ videos, searchUrl, query, suggestions });
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  const geminiAttempts = geminiClients.flatMap((geminiClient) =>
+    MODEL_POOL.slice(0, 2).map((modelName) => ({ geminiClient, modelName }))
+  );
+  for (const { geminiClient, modelName } of geminiAttempts) {
+    try {
+      const model = geminiClient.getGenerativeModel({ model: modelName, tools: [{ googleSearch: {} }] });
+      const prompt = `Find up to 8 real YouTube videos that teach the school topic "${topic}" in ${subjectName} to a ${level || "school"} student in Nigeria.
+      The videos must be age-appropriate, educational, and relevant to the Nigerian school curriculum.
+      Return only individual YouTube video pages (youtube.com/watch or youtu.be links). Do not return channels, playlists, homepages, or search-result pages.
+      List each video title and its full YouTube URL. Do not invent URLs; use only videos that actually appear in search results.`;
+      const result = await withTimeout(model.generateContent(prompt), 12000, "Video search timed out.");
+      lookupWorked = true;
+
+      const candidateIds = [];
+      const titles = new Map();
+      for (const source of extractGroundingSources(result.response.candidates[0].groundingMetadata)) {
+        const videoId = extractYouTubeVideoId(source.url);
+        if (!videoId) continue;
+        if (!titles.has(videoId)) titles.set(videoId, source.title || null);
+        if (!candidateIds.includes(videoId)) candidateIds.push(videoId);
+      }
+
+      const textIds = extractYouTubeIdsFromText(result.response.text())
+        .filter((videoId) => !titles.has(videoId))
+        .slice(0, 6);
+      if (textIds.length) {
+        const verified = await Promise.all(textIds.map(lookupYouTubeVideo));
+        for (const video of verified) {
+          if (!video || titles.has(video.id)) continue;
+          titles.set(video.id, video.title);
+          candidateIds.push(video.id);
+        }
+      }
+
+      for (const videoId of candidateIds) {
+        if (seenIds.has(videoId)) continue;
+        seenIds.add(videoId);
+        videos.push({
+          id: videoId,
+          title: titles.get(videoId) || `Video lesson: ${topic}`,
+          url: `https://www.youtube.com/watch?v=${videoId}`
+        });
+        if (videos.length === 8) break;
+      }
+
+      if (videos.length) return res.json({ videos, searchUrl, query, suggestions });
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  if (lastError) console.error("Could not retrieve YouTube video lessons:", lastError);
+  res.json({
+    videos: [],
+    searchUrl,
+    query,
+    reason: lookupWorked ? "no_results" : "unavailable",
+    suggestions
+  });
 });
 
 app.use((req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));

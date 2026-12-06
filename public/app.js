@@ -1064,11 +1064,15 @@ async function initTutor() {
         card.append(thumb, copy);
         card.addEventListener("click", () => {
           frameSlot.innerHTML = "";
+          frameSlot.style.backgroundImage = `url("https://i.ytimg.com/vi/${video.id}/hqdefault.jpg")`;
+          frameSlot.style.backgroundSize = "cover";
+          frameSlot.style.backgroundPosition = "center";
           const frame = document.createElement("iframe");
-          frame.src = `https://www.youtube-nocookie.com/embed/${video.id}?rel=0`;
+          frame.src = `https://www.youtube-nocookie.com/embed/${video.id}?rel=0&autoplay=1&playsinline=1`;
           frame.title = video.title;
           frame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
           frame.allowFullscreen = true;
+          frame.loading = "eager";
           frame.referrerPolicy = "strict-origin-when-cross-origin";
           frameSlot.append(frame);
           frameSlot.hidden = false;
@@ -1346,16 +1350,24 @@ function initVideos() {
     localStorage.setItem(SUBJECT_PREFERENCE_KEY, subjectSelect.value);
   });
 
+  let playerFrame = null;
+
   const playVideo = (video) => {
-    player.innerHTML = "";
-    const frame = document.createElement("iframe");
-    frame.src = `https://www.youtube-nocookie.com/embed/${video.id}?rel=0`;
-    frame.title = video.title;
-    frame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
-    frame.allowFullscreen = true;
-    frame.loading = "lazy";
-    frame.referrerPolicy = "strict-origin-when-cross-origin";
-    player.append(frame);
+    // Show the thumbnail immediately so the panel never looks stalled, and load
+    // the player eagerly with autoplay so one click both selects and starts it.
+    player.style.backgroundImage = `url("https://i.ytimg.com/vi/${video.id}/hqdefault.jpg")`;
+    player.style.backgroundSize = "cover";
+    player.style.backgroundPosition = "center";
+    if (!playerFrame || !playerFrame.isConnected) {
+      playerFrame = document.createElement("iframe");
+      playerFrame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+      playerFrame.allowFullscreen = true;
+      playerFrame.loading = "eager";
+      playerFrame.referrerPolicy = "strict-origin-when-cross-origin";
+      player.append(playerFrame);
+    }
+    playerFrame.title = video.title;
+    playerFrame.src = `https://www.youtube-nocookie.com/embed/${video.id}?rel=0&autoplay=1&playsinline=1`;
     playerPanel.hidden = false;
     playerTitle.textContent = video.title;
     playerLink.href = video.url;

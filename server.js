@@ -4,10 +4,13 @@ setGlobalDispatcher(new Agent({ connections: 50, keepAliveTimeout: 60000 }));
 
 require('dotenv').config();
 const express = require('express');
+const compression = require('compression');
 const path = require('path');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 
 const app = express();
+app.disable('x-powered-by');
+app.use(compression());
 const PORT = process.env.PORT || 3001;
 const pageFiles = {
   roadmap: "roadmap.html",
@@ -33,7 +36,15 @@ app.use((req, res, next) => {
 for (const [route, file] of Object.entries(pageFiles)) {
   app.get(`/${route}`, (req, res) => res.sendFile(path.join(__dirname, "public", file)));
 }
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), {
+  setHeaders(res, filePath) {
+    if (filePath.includes(`${path.sep}vendor${path.sep}`)) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    } else if (/\.(?:png|jpe?g|gif|svg|webp|ico|woff2?)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+    }
+  }
+}));
 
 function readApiKeyList(listVariable, legacyVariable) {
   return [...new Set(
@@ -90,7 +101,14 @@ async function fetchAvailableModels() {
 
       if (textModels.length > 0) {
         MODEL_POOL = textModels.sort((a, b) => {
-          const score = (name) => name.includes('flash') ? 3 : name.includes('pro') ? 2 : 1;
+          // Gemini 2.5 models are retired for newly created keys and fail with 404,
+          // so keep them behind the current models even though ListModels still shows them.
+          const score = (name) => {
+            if (/^gemini-2\.5-(flash|pro)/.test(name)) return 0;
+            if (name.includes('flash')) return 3;
+            if (name.includes('pro')) return 2;
+            return 1;
+          };
           return score(b) - score(a);
         });
         return;
@@ -678,6 +696,30 @@ function withTimeout(promise, ms, message) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+function normalizeVideoQuery(value) {
+  return String(value || "").replace(/\s+/g, " ").trim();
+}
+
+async function fetchYouTubeSpellingCorrection(query) {
+  try {
+    const url = new URL("https://suggestqueries.google.com/complete/search");
+    url.searchParams.set("client", "youtube");
+    url.searchParams.set("ds", "yt");
+    url.searchParams.set("hl", "en");
+    url.searchParams.set("q", query);
+    const response = await fetch(url, { signal: AbortSignal.timeout(4000) });
+    if (!response.ok) return "";
+    const text = await response.text();
+    const start = text.indexOf("(");
+    const end = text.lastIndexOf(")");
+    if (start === -1 || end === -1) return "";
+    const data = JSON.parse(text.slice(start + 1, end));
+    return normalizeVideoQuery(String(data?.[2]?.o || "").replace(/<[^>]+>/g, ""));
+  } catch {
+    return "";
+  }
+}
+
 function createVideoSearchSuggestions(subjectName, level, topic, query) {
   const queries = [
     query,
@@ -726,7 +768,7 @@ app.get('/video-search', async (req, res) => {
   const subjectName = getSubjectName(subject);
   const level = String(req.query.level || "");
   const topic = String(req.query.topic || "").trim();
-  const query = `${topic} ${subjectName} ${level || "school"} lesson`.replace(/\s+/g, " ").trim();
+  const query = normalizeVideoQuery(`${topic} ${subjectName} ${level || "school"} lesson`);
   const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
   const suggestions = createVideoSearchSuggestions(subjectName, level, topic, query);
 
@@ -736,32 +778,70 @@ app.get('/video-search', async (req, res) => {
   let lookupWorked = false;
   const seenIds = new Set();
   const videos = [];
+  const apiKeys = getYouTubeApiKeys();
+  let correctedTopic = "";
+  let matchedQuery = query;
 
-  for (const apiKey of getYouTubeApiKeys()) {
-    try {
-      for (const video of await searchYouTubeVideos(query, apiKey)) {
-        if (seenIds.has(video.id)) continue;
-        seenIds.add(video.id);
-        videos.push({
-          id: video.id,
-          title: video.title,
-          url: `https://www.youtube.com/watch?v=${video.id}`
-        });
-        if (videos.length === 8) break;
-      }
-      if (videos.length) return res.json({ videos, searchUrl, query, suggestions });
-    } catch (error) {
-      lastError = error;
+  const collectVideos = (found) => {
+    for (const video of found) {
+      if (seenIds.has(video.id)) continue;
+      seenIds.add(video.id);
+      videos.push({
+        id: video.id,
+        title: video.title,
+        url: `https://www.youtube.com/watch?v=${video.id}`
+      });
+      if (videos.length === 8) break;
     }
+  };
+
+  const tryQueries = async (queries) => {
+    for (const searchQuery of queries) {
+      for (const apiKey of apiKeys) {
+        try {
+          const found = await searchYouTubeVideos(searchQuery, apiKey);
+          lookupWorked = true;
+          collectVideos(found);
+          if (videos.length) {
+            matchedQuery = searchQuery;
+            return true;
+          }
+        } catch (error) {
+          lastError = error;
+        }
+      }
+    }
+    return false;
+  };
+
+  if (apiKeys.length && !(await tryQueries([query]))) {
+    // One misspelled word can zero out the long decorated query (e.g. "parts of
+    // copumter Computer Studies JSS1 lesson") even though YouTube handles the
+    // misspelling fine on its own. Ask YouTube's suggestions for a correction,
+    // then fall back to simpler queries before giving up.
+    correctedTopic = await fetchYouTubeSpellingCorrection(topic);
+    const fallbackQueries = correctedTopic && correctedTopic.toLowerCase() !== topic.toLowerCase()
+      ? [`${correctedTopic} ${subjectName} ${level || "school"} lesson`, correctedTopic]
+      : [`${topic} ${subjectName} lesson`, topic];
+    await tryQueries([...new Set(fallbackQueries.map(normalizeVideoQuery).filter(Boolean))]);
+  }
+
+  if (videos.length) {
+    return res.json({
+      videos,
+      searchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(matchedQuery)}`,
+      query: matchedQuery,
+      suggestions
+    });
   }
 
   const geminiAttempts = geminiClients.flatMap((geminiClient) =>
-    MODEL_POOL.slice(0, 2).map((modelName) => ({ geminiClient, modelName }))
+    MODEL_POOL.slice(0, 3).map((modelName) => ({ geminiClient, modelName }))
   );
   for (const { geminiClient, modelName } of geminiAttempts) {
     try {
       const model = geminiClient.getGenerativeModel({ model: modelName, tools: [{ googleSearch: {} }] });
-      const prompt = `Find up to 8 real YouTube videos that teach the school topic "${topic}" in ${subjectName} to a ${level || "school"} student in Nigeria.
+      const prompt = `Find up to 8 real YouTube videos that teach the school topic "${correctedTopic || topic}" in ${subjectName} to a ${level || "school"} student in Nigeria.
       The videos must be age-appropriate, educational, and relevant to the Nigerian school curriculum.
       Return only individual YouTube video pages (youtube.com/watch or youtu.be links). Do not return channels, playlists, homepages, or search-result pages.
       List each video title and its full YouTube URL. Do not invent URLs; use only videos that actually appear in search results.`;

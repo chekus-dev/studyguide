@@ -1324,6 +1324,25 @@ async function initReview() {
   });
 }
 
+const VIDEO_TOPIC_SUGGESTIONS = {
+  computer_studies: ["Spreadsheet formulas", "Computer hardware", "Internet safety"],
+  english_language: ["Prepositions", "Essay writing", "Direct and indirect speech"],
+  mathematics: ["Quadratic equations", "Fractions and decimals", "Area and perimeter"],
+  basic_science: ["The digestive system", "Photosynthesis", "States of matter"],
+  basic_technology: ["Energy conversion", "Technical drawing", "Simple machines"],
+  social_studies: ["National integration", "Nigerian culture", "Human rights"],
+  civic_education: ["Fundamental human rights", "Democracy and elections", "Civic responsibilities"],
+  agricultural_science: ["Crop production", "Soil types", "Livestock farming"],
+  business_studies: ["Record keeping", "Bookkeeping", "Business communication"],
+  biology: ["Cell structure", "Photosynthesis", "The human circulatory system"],
+  chemistry: ["Chemical bonding", "Acids and bases", "The periodic table"],
+  physics: ["Newton's laws of motion", "Electricity", "Waves and sound"],
+  economics: ["Demand and supply", "Money and banking", "Market structures"],
+  government: ["Arms of government", "Federalism", "The constitution"],
+  literature_in_english: ["Poetry analysis", "Drama elements", "Literary devices"],
+  geography: ["Map reading", "Climate and weather", "Erosion"]
+};
+
 function initVideos() {
   const form = $("#video-search-form");
   const subjectSelect = $("#video-subject");
@@ -1336,6 +1355,12 @@ function initVideos() {
   const player = $("#video-player");
   const playerTitle = $("#video-player-title");
   const playerLink = $("#video-player-link");
+  const playerMeta = $("#video-player-meta");
+  const quickTopics = $("#video-quick-topics");
+  const recentSearches = $("#video-recent-searches");
+  const emptyState = $("#video-empty-state");
+  const resultsCount = $("#video-results-count");
+  const RECENT_SEARCHES_KEY = "study-guide-recent-video-searches";
 
   const savedSubject = localStorage.getItem(SUBJECT_PREFERENCE_KEY);
   if (savedSubject && [...subjectSelect.options].some((option) => option.value === savedSubject)) {
@@ -1346,13 +1371,130 @@ function initVideos() {
   levelSelect.value = state.level || "JSS1";
   if (state.topic) topicInput.value = state.topic;
 
-  subjectSelect.addEventListener("change", () => {
-    localStorage.setItem(SUBJECT_PREFERENCE_KEY, subjectSelect.value);
-  });
-
   let playerFrame = null;
 
-  const playVideo = (video) => {
+  function getRecentSearches() {
+    try {
+      const entries = JSON.parse(localStorage.getItem(RECENT_SEARCHES_KEY) || "[]");
+      return Array.isArray(entries)
+        ? entries
+          .filter((entry) => entry && typeof entry.topic === "string" && entry.topic.trim())
+          .slice(0, 5)
+        : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function rememberSearch(topic, subject, level) {
+    const entries = getRecentSearches().filter((entry) => (
+      entry.topic.toLowerCase() !== topic.toLowerCase()
+      || entry.subject !== subject
+      || entry.level !== level
+    ));
+    entries.unshift({ topic, subject, level });
+    try {
+      localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(entries.slice(0, 5)));
+    } catch {
+      // Browsers with storage disabled still get the rest of the page.
+    }
+  }
+
+  function renderRecentSearches() {
+    if (!recentSearches) return;
+    const entries = getRecentSearches();
+    recentSearches.replaceChildren();
+    recentSearches.hidden = entries.length === 0;
+    if (!entries.length) return;
+
+    const label = document.createElement("span");
+    label.className = "video-chip-label";
+    label.textContent = "Recent";
+    recentSearches.append(label);
+
+    entries.forEach((entry) => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "video-chip video-chip-recent";
+      chip.textContent = entry.topic;
+      chip.title = `${getSubjectLabel(entry.subject)} · ${entry.level}`;
+      chip.setAttribute("aria-label", `Search again for ${entry.topic} in ${getSubjectLabel(entry.subject)}, ${entry.level}`);
+      chip.addEventListener("click", () => {
+        if ([...subjectSelect.options].some((option) => option.value === entry.subject)) {
+          subjectSelect.value = entry.subject;
+        }
+        if ([...levelSelect.options].some((option) => option.value === entry.level)) {
+          levelSelect.value = entry.level;
+        }
+        topicInput.value = entry.topic;
+        renderQuickTopics();
+        runSearch();
+      });
+      recentSearches.append(chip);
+    });
+
+    const clear = document.createElement("button");
+    clear.type = "button";
+    clear.className = "video-chip-clear";
+    clear.textContent = "Clear";
+    clear.addEventListener("click", () => {
+      try {
+        localStorage.removeItem(RECENT_SEARCHES_KEY);
+      } catch {
+        // Nothing to clean up if storage is unavailable.
+      }
+      renderRecentSearches();
+    });
+    recentSearches.append(clear);
+  }
+
+  function renderQuickTopics() {
+    if (!quickTopics) return;
+    quickTopics.replaceChildren();
+    const label = document.createElement("span");
+    label.className = "video-chip-label";
+    label.textContent = "Try a topic";
+    quickTopics.append(label);
+
+    const topics = VIDEO_TOPIC_SUGGESTIONS[subjectSelect.value] || [];
+    topics.forEach((topic) => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "video-chip video-chip-topic";
+      chip.textContent = topic;
+      chip.addEventListener("click", () => {
+        topicInput.value = topic;
+        runSearch();
+      });
+      quickTopics.append(chip);
+    });
+  }
+
+  function showSkeletons() {
+    results.innerHTML = "";
+    for (let index = 0; index < 6; index += 1) {
+      const skeleton = document.createElement("div");
+      skeleton.className = "video-skeleton";
+      const thumb = document.createElement("div");
+      thumb.className = "video-skeleton-thumb";
+      const copy = document.createElement("div");
+      copy.className = "video-skeleton-copy";
+      const line = document.createElement("div");
+      line.className = "video-skeleton-line";
+      const shortLine = document.createElement("div");
+      shortLine.className = "video-skeleton-line short";
+      copy.append(line, shortLine);
+      skeleton.append(thumb, copy);
+      results.append(skeleton);
+    }
+  }
+
+  const playVideo = (video, { scroll = true } = {}) => {
+    const subjectLabel = getSubjectLabel(subjectSelect.value);
+    if (playerMeta) {
+      playerMeta.textContent = [subjectLabel, levelSelect.value, video.channel].filter(Boolean).join(" · ");
+    }
+
     // Show the thumbnail immediately so the panel never looks stalled, and load
     // the player eagerly with autoplay so one click both selects and starts it.
     player.style.backgroundImage = `url("https://i.ytimg.com/vi/${video.id}/hqdefault.jpg")`;
@@ -1374,7 +1516,9 @@ function initVideos() {
     results.querySelectorAll(".video-card").forEach((card) => {
       card.classList.toggle("active", card.dataset.videoId === video.id);
     });
-    playerPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (scroll) {
+      playerPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   };
 
   const renderSearchSuggestions = (suggestions) => {
@@ -1412,6 +1556,7 @@ function initVideos() {
     }
 
     if (!Array.isArray(data.videos) || data.videos.length === 0) {
+      resultsCount.hidden = true;
       status.textContent = data.reason === "unavailable"
         ? "Video search is temporarily unavailable. Use one of these YouTube searches instead:"
         : `No videos were found for "${data.query}". Try different words, or use one of these YouTube searches:`;
@@ -1420,52 +1565,76 @@ function initVideos() {
     }
 
     status.textContent = `Found ${data.videos.length} video${data.videos.length === 1 ? "" : "s"} for "${data.query}".`;
-    const subjectLabel = getSubjectLabel(subjectSelect.value);
+    resultsCount.textContent = `${data.videos.length} video${data.videos.length === 1 ? "" : "s"}`;
+    resultsCount.hidden = false;
+    emptyState.hidden = true;
 
-    data.videos.forEach((video) => {
+    data.videos.forEach((video, index) => {
       const card = document.createElement("button");
       card.type = "button";
       card.className = "video-card";
       card.dataset.videoId = video.id;
+      card.style.animationDelay = `${Math.min(index, 8) * 45}ms`;
+
+      const thumbWrap = document.createElement("span");
+      thumbWrap.className = "video-thumb";
 
       const thumb = document.createElement("img");
-      thumb.src = `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`;
+      thumb.src = `https://i.ytimg.com/vi/${video.id}/mqdefault.jpg`;
       thumb.alt = "";
       thumb.loading = "lazy";
+      thumb.decoding = "async";
+
+      const playBadge = document.createElement("span");
+      playBadge.className = "video-play-badge";
+      playBadge.setAttribute("aria-hidden", "true");
+      playBadge.textContent = "▶";
+
+      const nowBadge = document.createElement("span");
+      nowBadge.className = "video-now-badge";
+      nowBadge.textContent = "Now playing";
+
+      thumbWrap.append(thumb, playBadge, nowBadge);
 
       const copy = document.createElement("span");
       copy.className = "video-card-copy";
       const title = document.createElement("strong");
       title.textContent = video.title;
       const meta = document.createElement("small");
-      meta.textContent = `${subjectLabel} · ${levelSelect.value}`;
+      meta.className = "video-card-channel";
+      meta.textContent = [video.channel, levelSelect.value].filter(Boolean).join(" · ");
       copy.append(title, meta);
 
-      card.append(thumb, copy);
+      card.append(thumbWrap, copy);
       card.addEventListener("click", () => playVideo(video));
       results.append(card);
     });
 
-    playVideo(data.videos[0]);
+    playVideo(data.videos[0], { scroll: false });
   };
 
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
+  async function runSearch() {
     const topic = topicInput.value.trim();
+    const button = $("#video-search-btn");
     if (!topic) {
       status.textContent = "Enter a topic to search for videos.";
       topicInput.focus();
       return;
     }
+    if (button.disabled) return;
 
     localStorage.setItem(SUBJECT_PREFERENCE_KEY, subjectSelect.value);
-    const button = $("#video-search-btn");
+    rememberSearch(topic, subjectSelect.value, levelSelect.value);
+    renderRecentSearches();
+
     button.disabled = true;
-    status.textContent = "Searching YouTube for video lessons...";
-    results.innerHTML = "";
+    status.textContent = "Searching YouTube for video lessons…";
+    searchLink.hidden = true;
+    resultsCount.hidden = true;
+    emptyState.hidden = true;
     playerPanel.hidden = true;
     player.innerHTML = "";
-    searchLink.hidden = true;
+    showSkeletons();
 
     try {
       const params = new URLSearchParams({
@@ -1477,11 +1646,26 @@ function initVideos() {
       if (!response.ok) throw new Error("Video search failed. Please try again.");
       renderVideos(await response.json());
     } catch (error) {
+      results.innerHTML = "";
       status.textContent = error.message || "Video search failed. Please try again.";
+      emptyState.hidden = false;
     } finally {
       button.disabled = false;
     }
+  }
+
+  subjectSelect.addEventListener("change", () => {
+    localStorage.setItem(SUBJECT_PREFERENCE_KEY, subjectSelect.value);
+    renderQuickTopics();
   });
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    runSearch();
+  });
+
+  renderRecentSearches();
+  renderQuickTopics();
 }
 
 function initMobileNav() {

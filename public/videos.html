@@ -33,17 +33,38 @@
     </aside>
 
     <main class="main-content video-page">
-      <header class="video-heading">
-        <p class="dashboard-eyebrow">VIDEO LESSONS</p>
-        <h1 class="page-title">Watch and learn</h1>
-        <p class="page-subtitle">Choose your subject, class, and topic to find YouTube lessons that explain it.</p>
+      <header class="video-hero">
+        <div class="video-hero-copy">
+          <p class="dashboard-eyebrow video-hero-eyebrow">VIDEO LESSONS</p>
+          <h1 class="page-title video-hero-title">Watch. Understand. <span>Remember.</span></h1>
+          <p class="video-hero-subtitle">Choose your subject, class, and topic to find YouTube lessons that explain it clearly — then watch without leaving StudyGuide.</p>
+          <div class="video-hero-tags" aria-label="Video lessons highlights">
+            <span class="video-hero-tag">Class-matched results</span>
+            <span class="video-hero-tag">Privacy-enhanced player</span>
+            <span class="video-hero-tag">Works on any device</span>
+          </div>
+        </div>
+        <div class="video-hero-art" aria-hidden="true">
+          <span class="hero-screen hero-screen-back"></span>
+          <span class="hero-screen hero-screen-mid"></span>
+          <span class="hero-screen hero-screen-front">
+            <span class="hero-screen-glow"></span>
+            <span class="hero-screen-play">▶</span>
+            <span class="hero-screen-bar"><i></i></span>
+          </span>
+        </div>
       </header>
 
       <section class="video-search-panel" aria-labelledby="video-search-title">
-        <div class="panel-heading">
-          <div>
-            <h2 id="video-search-title">Find a video lesson</h2>
-            <p>Videos are matched to your class and syllabus topic.</p>
+        <div class="panel-heading video-search-heading">
+          <div class="video-search-heading-copy">
+            <span class="video-search-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="4"/><path d="m10 9 5 3-5 3V9Z"/></svg>
+            </span>
+            <div>
+              <h2 id="video-search-title">Find a video lesson</h2>
+              <p>Videos are matched to your class and syllabus topic.</p>
+            </div>
           </div>
         </div>
         <form id="video-search-form" class="video-search-form">
@@ -81,6 +102,10 @@
           </div>
           <button id="video-search-btn" class="btn btn-primary" type="submit">Find videos <span aria-hidden="true">→</span></button>
         </form>
+        <div class="video-search-extras">
+          <div id="video-recent-searches" class="video-chip-row" hidden></div>
+          <div id="video-quick-topics" class="video-chip-row"></div>
+        </div>
         <div class="video-search-footer">
           <p id="video-status" class="status-message" role="status" aria-live="polite"></p>
           <a id="video-search-link" class="panel-text-link" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" hidden>Search on YouTube <span aria-hidden="true">↗</span></a>
@@ -88,19 +113,36 @@
       </section>
 
       <section id="video-player-panel" class="video-player-panel" aria-labelledby="video-player-title" hidden>
-        <div id="video-player" class="video-player-frame"></div>
+        <div class="video-player-stage">
+          <div class="video-player-topline">
+            <span class="video-now-playing">Now playing</span>
+            <span id="video-player-meta" class="video-player-meta"></span>
+          </div>
+          <div id="video-player" class="video-player-frame"></div>
+        </div>
         <div class="video-player-copy">
-          <h2 id="video-player-title">Select a video to watch</h2>
-          <a id="video-player-link" class="panel-text-link" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">Open on YouTube <span aria-hidden="true">↗</span></a>
+          <div>
+            <p class="video-player-eyebrow">VIDEO LESSON</p>
+            <h2 id="video-player-title">Select a video to watch</h2>
+          </div>
+          <a id="video-player-link" class="video-player-link" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">Open on YouTube <span aria-hidden="true">↗</span></a>
         </div>
       </section>
 
       <section class="video-results-section" aria-labelledby="video-results-title">
-        <div class="course-library-header">
+        <div class="course-library-header video-results-header">
           <div>
             <p class="course-library-eyebrow">RESULTS</p>
             <h2 id="video-results-title">Video lessons</h2>
           </div>
+          <span id="video-results-count" class="course-library-count" hidden></span>
+        </div>
+        <div id="video-empty-state" class="video-empty-state">
+          <span class="video-empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="4"/><path d="m10 9 5 3-5 3V9Z"/></svg>
+          </span>
+          <h3>Your next lesson is one search away</h3>
+          <p>Pick a subject and topic above, then choose a video to start watching.</p>
         </div>
         <div id="video-results" class="video-grid"></div>
       </section>

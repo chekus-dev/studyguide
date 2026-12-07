@@ -759,7 +759,7 @@ async function searchYouTubeVideos(query, apiKey) {
   return (data.items || []).flatMap((item) => {
     const id = item.id?.videoId;
     if (typeof id !== "string" || !/^[A-Za-z0-9_-]{11}$/.test(id)) return [];
-    return [{ id, title: item.snippet?.title || "YouTube video lesson" }];
+    return [{ id, title: item.snippet?.title || "YouTube video lesson", channel: item.snippet?.channelTitle || "" }];
   });
 }
 
@@ -789,6 +789,7 @@ app.get('/video-search', async (req, res) => {
       videos.push({
         id: video.id,
         title: video.title,
+        channel: video.channel || "",
         url: `https://www.youtube.com/watch?v=${video.id}`
       });
       if (videos.length === 8) break;
@@ -875,6 +876,7 @@ app.get('/video-search', async (req, res) => {
         videos.push({
           id: videoId,
           title: titles.get(videoId) || `Video lesson: ${topic}`,
+          channel: "",
           url: `https://www.youtube.com/watch?v=${videoId}`
         });
         if (videos.length === 8) break;

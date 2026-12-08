@@ -2,7 +2,8 @@ const page = document.body.dataset.page;
 const $ = (sel) => document.querySelector(sel);
 
 let state = JSON.parse(localStorage.getItem("study-guide-state") || "null") || {
-  subject: "computer_studies", level: "JSS1", topic: "", steps: [], 
+  // CHANGED: slug is now digital_technology
+  subject: "digital_technology", level: "JSS1", topic: "", steps: [], 
   activeStep: 0, history: [], hintCount: 1, busy: false,
   reviewPassed: [], drillQuestionHistory: []
 };
@@ -12,7 +13,6 @@ if (!Array.isArray(state.drillQuestionHistory)) state.drillQuestionHistory = [];
 const COURSES_KEY = "study-guide-courses";
 const SUBJECT_PREFERENCE_KEY = "study-guide-subject";
 
-// --- NEW: TOAST & LOADING UTILITIES ---
 function initGlobalUI() {
   if (!document.getElementById("toast-container")) {
     const toastContainer = document.createElement("div");
@@ -54,11 +54,11 @@ function showLoading(text = "Generating lesson plan...") {
 function hideLoading() {
   document.getElementById("loading-overlay").classList.remove("is-active");
 }
-// ------------------------------------
 
 function getSubjectLabel(subject) {
   if (subject === "english" || subject === "english_language") return "English Language";
-  if (subject === "computer_studies") return "Computer Studies";
+  // CHANGED: Handles digital_technology correctly
+  if (subject === "digital_technology") return "Digital Technology";
   const subjectLabels = {
     mathematics: "Mathematics", basic_science: "Basic Science", basic_technology: "Basic Technology",
     social_studies: "Social Studies", civic_education: "Civic Education", agricultural_science: "Agricultural Science",
@@ -204,13 +204,17 @@ function initHome() {
   const savedSubject = localStorage.getItem(SUBJECT_PREFERENCE_KEY);
   const preferredSubject = savedSubject || state.subject;
   subjectSelect.value = preferredSubject === "english" ? "english_language" : preferredSubject;
-  if (!subjectSelect.value) subjectSelect.value = "computer_studies";
+  
+  // CHANGED: Fallback is now digital_technology
+  if (!subjectSelect.value) subjectSelect.value = "digital_technology";
+  
   classSelect.value = state.level || "JSS1";
   const topicInput = $("#topic");
   
   const updateTopicPlaceholder = () => {
     const placeholders = {
-      computer_studies: "e.g. Spreadsheet formulas", english_language: "e.g. Prepositions", mathematics: "e.g. Quadratic equations",
+      // CHANGED: Replaced computer_studies with digital_technology
+      digital_technology: "e.g. Spreadsheet formulas", english_language: "e.g. Prepositions", mathematics: "e.g. Quadratic equations",
       basic_science: "e.g. The digestive system", basic_technology: "e.g. Energy conversion", social_studies: "e.g. National integration",
       civic_education: "e.g. Fundamental human rights", agricultural_science: "e.g. Crop production", business_studies: "e.g. Record keeping",
       biology: "e.g. Cell structure", chemistry: "e.g. Chemical bonding", physics: "e.g. Newton's laws of motion",
@@ -251,13 +255,11 @@ function initHome() {
       const remainingCourses = getSavedCourses().filter((c) => c.courseId !== courseId);
       localStorage.setItem(COURSES_KEY, JSON.stringify(remainingCourses));
       
-      // NEW: Show Toast instead of reloading immediately
       showToast("Lesson removed", "success");
       
       if (state.courseId === courseId) {
         state = { ...state, courseId: null, topic: "", steps: [], activeStep: 0, history: [], hintCount: 1, busy: false, drillQuestionHistory: [] };
         saveState();
-        // Let the toast play, then reload
         setTimeout(() => window.location.reload(), 1000);
         return;
       }
@@ -298,7 +300,6 @@ function initHome() {
       saveState();
       setHomeStatus("");
       
-      // NEW: Show the loading overlay
       showLoading("Designing your syllabus...");
       
       try {

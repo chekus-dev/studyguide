@@ -675,3 +675,5 @@ img, svg, video, canvas { max-width: 100%; }
 #submit-drill-btn { width: 100%; }
 
 @keyframes modal-in { from { opacity: 0; transform: translateY(16px); } }
+
+#roadmap-empty .page-subtitle { margin: 12px auto 28px; }

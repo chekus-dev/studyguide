@@ -9,6 +9,16 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..800&amp;family=Manrope:wght@500..800&amp;display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..800&amp;family=Manrope:wght@500..800&amp;display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="/styles.css">
+  <script>
+    (function() {
+      const savedTheme = localStorage.getItem('theme');
+      if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
   <script defer src="/app.js"></script>
 </head>
 <body data-page="help">
@@ -29,10 +39,16 @@
     </aside>
 
     <main class="main-content help-page">
-      <header class="help-heading">
-        <p class="dashboard-eyebrow">A QUICK GUIDE</p>
-        <h1 class="page-title">How to use StudyGuide</h1>
-        <p class="page-subtitle">Create a lesson, learn one step at a time, and get support whenever you need it.</p>
+      <header class="help-heading" style="display: flex; justify-content: space-between; align-items: flex-start;">
+        <div>
+          <p class="dashboard-eyebrow">A QUICK GUIDE</p>
+          <h1 class="page-title">How to use StudyGuide</h1>
+          <p class="page-subtitle">Create a lesson, learn one step at a time, and get support whenever you need it.</p>
+        </div>
+        <button id="theme-toggle" class="theme-toggle" aria-label="Toggle dark mode">
+            <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+            <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+        </button>
       </header>
 
       <section class="help-quickstart dashboard-panel" aria-labelledby="quickstart-title">

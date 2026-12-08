@@ -9,6 +9,16 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..800&amp;family=Manrope:wght@500..800&amp;display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..800&amp;family=Manrope:wght@500..800&amp;display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="/styles.css">
+  <script>
+    (function() {
+      const savedTheme = localStorage.getItem('theme');
+      if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
   <script defer src="/vendor/marked.min.js"></script>
   <script defer src="/app.js"></script>
 </head>
@@ -32,11 +42,17 @@
 
     <main class="main-content home-dashboard">
       <header class="dashboard-topbar">
-        <label class="dashboard-search">
+        <form class="dashboard-search" action="https://www.google.com/search" method="GET" target="_blank" rel="noopener noreferrer">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></svg>
-          <input id="saved-course-search" type="search" aria-label="Search saved lessons by topic, subject, or class" placeholder="Search lessons, subjects, topics...">
-        </label>
+          <input type="search" name="q" aria-label="Search online for study resources" placeholder="Search online for study resources..." autocomplete="off">
+          <button type="submit" hidden aria-hidden="true"></button>
+        </form>
+
         <div class="dashboard-profile">
+          <button id="theme-toggle" class="theme-toggle" aria-label="Toggle dark mode">
+            <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+            <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+          </button>
           <span class="profile-class" id="dashboard-class-label">JSS1 learner</span>
           <span class="profile-avatar" aria-hidden="true">S</span>
           <span class="profile-copy"><strong>Student</strong><small>StudyGuide learner</small></span>
@@ -64,7 +80,7 @@
         </article>
         <article class="stat-card">
           <span class="stat-icon stat-purple" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 6-7"/></svg></span>
-          <div><strong id="dashboard-stat-completed">0</strong><span>Lessons Completed</span><small>All steps finished</small></div>
+          <div><strong id="dashboard-stat-completed">0</strong><strong>Lessons Completed</strong><span>All steps finished</span></div>
         </article>
         <article class="stat-card">
           <span class="stat-icon stat-yellow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg></span>
@@ -149,7 +165,9 @@
         <div class="panel-heading">
           <div><h2 id="lesson-builder-title">Create a New Lesson</h2><p>Choose a school subject, class, and syllabus topic.</p></div>
         </div>
-        <div class="lesson-builder-fields">
+        
+        <!-- THE FORM IS NOW HERE -->
+        <form id="lesson-builder-form" class="lesson-builder-fields">
           <div class="field">
             <label for="subject-select">Subject</label>
             <select id="subject-select">
@@ -180,10 +198,11 @@
           </div>
           <div class="field lesson-topic-field">
             <label for="topic">Syllabus Topic</label>
-            <input id="topic" placeholder="e.g. Spreadsheet formulas">
+            <input id="topic" placeholder="e.g. Spreadsheet formulas" required>
           </div>
-          <button id="start-learning" class="btn btn-primary" type="button">Generate Lesson Plan <span aria-hidden="true">→</span></button>
-        </div>
+          <button id="start-learning" class="btn btn-primary" type="submit">Generate Lesson Plan <span aria-hidden="true">→</span></button>
+        </form>
+        
         <div id="home-status" class="status-message" role="status" aria-live="polite"></div>
       </section>
 

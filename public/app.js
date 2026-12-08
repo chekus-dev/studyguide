@@ -69,17 +69,8 @@ function renderSavedCourses() {
   if (!list) return;
 
   const courses = getSavedCourses().sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
-  const searchTerm = $("#saved-course-search").value.trim().toLowerCase();
-  const visibleCourses = searchTerm
-    ? courses.filter((course) => [
-      course.topic,
-      getSubjectLabel(course.subject),
-      course.level
-    ].some((value) => String(value || "").toLowerCase().includes(searchTerm)))
-    : courses;
-  $("#course-library-count").textContent = searchTerm
-    ? `${visibleCourses.length} of ${courses.length} lessons`
-    : `${courses.length} ${courses.length === 1 ? "lesson" : "lessons"}`;
+  
+  $("#course-library-count").textContent = `${courses.length} ${courses.length === 1 ? "lesson" : "lessons"}`;
   list.replaceChildren();
 
   if (courses.length === 0) {
@@ -90,15 +81,7 @@ function renderSavedCourses() {
     return;
   }
 
-  if (visibleCourses.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "course-library-empty";
-    empty.textContent = "No saved lessons match your search.";
-    list.appendChild(empty);
-    return;
-  }
-
-  visibleCourses.forEach((course) => {
+  courses.forEach((course) => {
     const card = document.createElement("article");
     card.className = "saved-course-item";
 
@@ -225,171 +208,8 @@ function renderMarkdown(container, markdown) {
   container.innerHTML = marked.parse(String(markdown));
 }
 
-function initTutorSidebarResizer() {
-  const resizer = $("#tutor-sidebar-resizer");
-  const sidebar = $(".sidebar");
-  const minWidth = 164;
-  const maxWidth = 360;
-  const widthKey = "study-guide-tutor-sidebar-width";
-  const layoutKey = "study-guide-tutor-sidebar-layout";
-  const savedWidth = Number(localStorage.getItem(widthKey));
-  const currentLayout = localStorage.getItem(layoutKey) === "full-labels-v1";
-  let sidebarWidth = currentLayout && Number.isFinite(savedWidth) && savedWidth >= minWidth && savedWidth <= maxWidth
-    ? savedWidth
-    : minWidth;
-  localStorage.setItem(layoutKey, "full-labels-v1");
-  if (!currentLayout) localStorage.setItem(widthKey, String(sidebarWidth));
-
-  const applyWidth = (width) => {
-    sidebarWidth = Math.max(minWidth, Math.min(maxWidth, width));
-    document.documentElement.style.setProperty("--sidebar-width", `${sidebarWidth}px`);
-    sidebar.classList.toggle("is-compact", sidebarWidth <= 120);
-    resizer.setAttribute("aria-valuenow", String(sidebarWidth));
-  };
-
-  applyWidth(sidebarWidth);
-
-  resizer.addEventListener("pointerdown", (event) => {
-    event.preventDefault();
-    resizer.setPointerCapture(event.pointerId);
-    document.body.style.userSelect = "none";
-
-    const onPointerMove = (moveEvent) => applyWidth(moveEvent.clientX);
-    const onPointerUp = () => {
-      resizer.removeEventListener("pointermove", onPointerMove);
-      resizer.removeEventListener("pointerup", onPointerUp);
-      resizer.removeEventListener("pointercancel", onPointerUp);
-      document.body.style.userSelect = "";
-      localStorage.setItem("study-guide-tutor-sidebar-width", String(sidebarWidth));
-    };
-
-    resizer.addEventListener("pointermove", onPointerMove);
-    resizer.addEventListener("pointerup", onPointerUp);
-    resizer.addEventListener("pointercancel", onPointerUp);
-  });
-
-  resizer.addEventListener("keydown", (event) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    event.preventDefault();
-    applyWidth(sidebarWidth + (event.key === "ArrowLeft" ? -20 : 20));
-    localStorage.setItem("study-guide-tutor-sidebar-width", String(sidebarWidth));
-  });
-}
-
-function initTutorChatResizer() {
-  const resizer = $("#tutor-chat-resizer");
-  const mainContent = $(".main-content");
-  const root = document.documentElement;
-  const savedWidth = Number(localStorage.getItem("study-guide-tutor-chat-width"));
-  let chatWidth = Number.isFinite(savedWidth) && savedWidth > 0 && savedWidth <= 100
-    ? savedWidth
-    : 100;
-
-  const getBounds = () => {
-    const styles = getComputedStyle(mainContent);
-    const paddingLeft = parseFloat(styles.paddingLeft);
-    const contentWidth = mainContent.clientWidth - paddingLeft - parseFloat(styles.paddingRight);
-    return {
-      left: mainContent.getBoundingClientRect().left + paddingLeft,
-      width: contentWidth,
-      min: Math.min(1, 320 / contentWidth) * 100
-    };
-  };
-
-  const applyWidth = (width) => {
-    const bounds = getBounds();
-    chatWidth = Math.max(bounds.min, Math.min(100, width));
-    root.style.setProperty("--tutor-chat-width", `${chatWidth}%`);
-    resizer.setAttribute("aria-valuemin", String(Math.round(bounds.min)));
-    resizer.setAttribute("aria-valuenow", String(Math.round(chatWidth)));
-  };
-
-  applyWidth(chatWidth);
-
-  resizer.addEventListener("pointerdown", (event) => {
-    event.preventDefault();
-    resizer.setPointerCapture(event.pointerId);
-    document.body.style.userSelect = "none";
-
-    const onPointerMove = (moveEvent) => {
-      const bounds = getBounds();
-      applyWidth(((moveEvent.clientX - bounds.left) / bounds.width) * 100);
-    };
-    const onPointerUp = () => {
-      resizer.removeEventListener("pointermove", onPointerMove);
-      resizer.removeEventListener("pointerup", onPointerUp);
-      resizer.removeEventListener("pointercancel", onPointerUp);
-      document.body.style.userSelect = "";
-      localStorage.setItem("study-guide-tutor-chat-width", String(chatWidth));
-    };
-
-    resizer.addEventListener("pointermove", onPointerMove);
-    resizer.addEventListener("pointerup", onPointerUp);
-    resizer.addEventListener("pointercancel", onPointerUp);
-  });
-
-  resizer.addEventListener("keydown", (event) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    event.preventDefault();
-    applyWidth(chatWidth + (event.key === "ArrowLeft" ? -5 : 5));
-    localStorage.setItem("study-guide-tutor-chat-width", String(chatWidth));
-  });
-}
-
-function initTutorChatHeightResizer() {
-  const resizer = $("#tutor-chat-height-resizer");
-  const chat = $("#tutor-chat-panel");
-  const root = document.documentElement;
-  const minHeight = 400;
-  let chatHeight = Number(localStorage.getItem("study-guide-tutor-chat-height"));
-
-  const maxHeight = () => Math.max(minHeight, window.innerHeight * 3);
-  const applyHeight = (height) => {
-    chatHeight = Math.max(minHeight, Math.min(maxHeight(), height));
-    root.style.setProperty("--tutor-chat-height", `${chatHeight}px`);
-    resizer.setAttribute("aria-valuemax", String(Math.round(maxHeight())));
-    resizer.setAttribute("aria-valuenow", String(Math.round(chatHeight)));
-  };
-
-  if (Number.isFinite(chatHeight) && chatHeight >= minHeight) applyHeight(chatHeight);
-  else applyHeight(chat.getBoundingClientRect().height);
-
-  resizer.addEventListener("pointerdown", (event) => {
-    event.preventDefault();
-    resizer.setPointerCapture(event.pointerId);
-    document.body.style.userSelect = "none";
-
-    const onPointerMove = (moveEvent) => {
-      applyHeight(moveEvent.clientY - chat.getBoundingClientRect().top);
-    };
-    const onPointerUp = () => {
-      resizer.removeEventListener("pointermove", onPointerMove);
-      resizer.removeEventListener("pointerup", onPointerUp);
-      resizer.removeEventListener("pointercancel", onPointerUp);
-      document.body.style.userSelect = "";
-      localStorage.setItem("study-guide-tutor-chat-height", String(chatHeight));
-    };
-
-    resizer.addEventListener("pointermove", onPointerMove);
-    resizer.addEventListener("pointerup", onPointerUp);
-    resizer.addEventListener("pointercancel", onPointerUp);
-  });
-
-  resizer.addEventListener("keydown", (event) => {
-    if (event.key === "Home") {
-      event.preventDefault();
-      applyHeight(window.innerHeight - 60);
-    } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-      event.preventDefault();
-      applyHeight(chatHeight + (event.key === "ArrowUp" ? 60 : -60));
-    } else {
-      return;
-    }
-    localStorage.setItem("study-guide-tutor-chat-height", String(chatHeight));
-  });
-}
-
 async function requestTutor({ mode, message, history }) {
+  console.log("Sending request to /chat...");
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 120000);
   let response;
@@ -408,6 +228,7 @@ async function requestTutor({ mode, message, history }) {
       signal: controller.signal
     });
   } catch (error) {
+    console.error("Fetch Error:", error);
     if (error.name === "AbortError") {
       throw new Error("Tutor request timed out after 2 minutes. Please try again.");
     }
@@ -416,7 +237,13 @@ async function requestTutor({ mode, message, history }) {
     clearTimeout(timeoutId);
   }
 
-  const result = await response.json(); 
+  let result;
+  try {
+    result = await response.json(); 
+  } catch (e) {
+    throw new Error("Server returned invalid data (is your Node server running?)");
+  }
+
   if (!response.ok || result.error) throw new Error(result.error || "Request failed"); 
   return result;
 }
@@ -457,7 +284,7 @@ function initHome() {
   };
   updateTopicPlaceholder();
   renderDashboardOverview();
-  $("#saved-course-search").addEventListener("input", renderSavedCourses);
+  
   const homeStatus = $("#home-status");
   const setHomeStatus = (message, type = "") => {
     homeStatus.textContent = message;
@@ -515,45 +342,60 @@ function initHome() {
     $("#empty-course-card").hidden = false;
   }
 
-  $("#start-learning").addEventListener("click", async () => {
-    const topic = $("#topic").value.trim(); 
-    if (!topic) { setHomeStatus("Enter a topic to create a lesson plan.", "error"); return; }
-    
-    saveState();
-    state = { ...state, courseId: null, subject: subjectSelect.value, level: $("#class-level").value, topic, steps: [], activeStep: 0, history: [], hintCount: 1, reviewPassed: [], drillQuestionHistory: [] };
-    saveState();
-    setHomeStatus("Creating your lesson plan…", "pending");
-    $("#start-learning").disabled = true;
-    
-    try {
-      const res = await requestTutor({ mode: "roadmap", message: topic, history: [] });
+  const lessonBuilderForm = $("#lesson-builder-form");
+  
+  if (lessonBuilderForm) {
+    lessonBuilderForm.addEventListener("submit", async (e) => {
+      e.preventDefault(); 
+      console.log("Generate button clicked!");
       
-      // FIXED: Safely extract steps without breaking markdown asterisks
-      const rawLines = res.reply.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      const extractedSteps = [];
+      const topic = $("#topic").value.trim(); 
+      if (!topic) { 
+        setHomeStatus("Enter a topic to create a lesson plan.", "error"); 
+        return; 
+      }
       
-      for (const line of rawLines) {
-        // Only match lines that start with a number (1.) or bullet (- or *)
-        const match = line.match(/^(?:\d+[.)]|[-*])\s+(.*)$/);
-        if (match) {
-          extractedSteps.push(match[1]); // Keep the content exactly as is
+      saveState();
+      state = { ...state, courseId: null, subject: subjectSelect.value, level: $("#class-level").value, topic, steps: [], activeStep: 0, history: [], hintCount: 1, reviewPassed: [], drillQuestionHistory: [] };
+      saveState();
+      setHomeStatus("Creating your lesson plan…", "pending");
+      
+      const submitBtn = $("#start-learning");
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Generating...";
+      
+      try {
+        const res = await requestTutor({ mode: "roadmap", message: topic, history: [] });
+        console.log("Response from server:", res);
+        
+        const rawLines = res.reply.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const extractedSteps = [];
+        
+        for (const line of rawLines) {
+          const match = line.match(/^(?:\d+[.)]|[-*])\s+(.*)$/);
+          if (match) extractedSteps.push(match[1]); 
         }
-      }
 
-      // If we found at least 3 valid steps, use them. Otherwise, fallback to the raw lines.
-      if (extractedSteps.length >= 3) {
-        state.steps = extractedSteps.slice(0, 5);
-      } else {
-        state.steps = rawLines.slice(0, 5);
-      }
+        if (extractedSteps.length >= 3) {
+          state.steps = extractedSteps.slice(0, 5);
+        } else {
+          state.steps = rawLines.slice(0, 5);
+        }
 
-      saveState(); 
-      window.location.assign("/roadmap");
-    } catch (e) { 
-      setHomeStatus(`We couldn't create the lesson plan. ${e.message}`, "error");
-      $("#start-learning").disabled = false; 
-    }
-  });
+        saveState(); 
+        console.log("Success! Redirecting to roadmap...");
+        window.location.assign("/roadmap");
+        
+      } catch (e) { 
+        console.error("Generation failed:", e);
+        setHomeStatus(`Failed: ${e.message}`, "error");
+        submitBtn.disabled = false; 
+        submitBtn.textContent = "Generate Lesson Plan →";
+      }
+    });
+  } else {
+    console.error("Could not find the lesson builder form in the HTML!");
+  }
 }
 
 // --- INIT ROADMAP ---
@@ -1017,7 +859,7 @@ async function initTutor() {
     chatProgress.setAttribute("aria-valuenow", String(Math.min(4, Math.max(0, state.hintCount))));
     for (let i = 0; i < 4; i++) {
       const span = document.createElement("span");
-      span.style.background = i < state.hintCount ? "#101112" : "#e5e7eb";
+      span.style.background = i < state.hintCount ? "var(--primary)" : "var(--line)";
       chatProgress.append(span);
     }
     anotherHint.disabled = state.hintCount >= 4 || state.busy;
@@ -1353,8 +1195,6 @@ function initVideos() {
   let playerFrame = null;
 
   const playVideo = (video) => {
-    // Show the thumbnail immediately so the panel never looks stalled, and load
-    // the player eagerly with autoplay so one click both selects and starts it.
     player.style.backgroundImage = `url("https://i.ytimg.com/vi/${video.id}/hqdefault.jpg")`;
     player.style.backgroundSize = "cover";
     player.style.backgroundPosition = "center";
@@ -1516,6 +1356,21 @@ function initMobileNav() {
   });
 }
 
+// --- THEME LOGIC ---
+function initTheme() {
+  const themeToggle = document.getElementById('theme-toggle');
+  if (!themeToggle) return;
+
+  themeToggle.addEventListener('click', () => {
+    const currentTheme = document.documentElement.getAttribute('data-theme');
+    const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+    
+    document.documentElement.setAttribute('data-theme', newTheme);
+    localStorage.setItem('theme', newTheme);
+  });
+}
+
+initTheme();
 initMobileNav();
 if (page === "home") initHome(); 
 if (page === "roadmap") initRoadmap(); 

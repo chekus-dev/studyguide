@@ -659,20 +659,30 @@ img, svg, video, canvas { max-width: 100%; }
   .video-search-form .field select { height: 30px; }
 }
 /* ---------- DRILL MODAL ---------- */
-.modal-content { width: min(640px, 100%); padding: 32px; border-top: 6px solid var(--primary); animation: modal-in 0.25s ease; }
-.modal-content > h2 { color: var(--ink) !important; font-size: 24px !important; text-align: center; }
-.modal-content > p { text-align: center; padding-bottom: 20px; border-bottom: 1px solid var(--line); margin-bottom: 24px !important; }
+.modal-content { width: min(640px, 100%); padding: 32px; animation: modal-in 0.25s ease; }
+.modal-content::before { content: ""; display: block; position: sticky; top: -32px; z-index: 2; height: 4px; margin: -32px -32px 28px; background: var(--primary); }
+.modal-content:not(:has(#drill-questions :is(input, textarea)))::before {
+  background: linear-gradient(90deg, transparent, var(--primary), transparent) no-repeat var(--primary-soft);
+  background-size: 40% 100%;
+  animation: drill-loading 1.2s linear infinite;
+}
+.modal-content:not(:has(#drill-questions :is(input, textarea))) #submit-drill-btn { display: none; }
+
+.modal-content > h2 { color: var(--ink) !important; font-size: 22px !important; }
+.modal-content > p { padding-bottom: 20px; border-bottom: 1px solid var(--line); margin-bottom: 24px !important; font-size: 14px !important; }
 
 #drill-questions { gap: 16px !important; margin-bottom: 24px !important; }
-#drill-questions > * { margin: 0; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg); color: var(--ink); }
-
-#drill-questions label { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); cursor: pointer; transition: 0.2s; }
+#drill-questions > * { margin: 0; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--ink); }
+#drill-questions label { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); cursor: pointer; transition: 0.2s; }
 #drill-questions label:hover { border-color: var(--primary); }
 #drill-questions label:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
 #drill-questions input[type="radio"] { flex: 0 0 auto; width: 18px; height: 18px; accent-color: var(--primary); }
 #drill-questions textarea, #drill-questions input[type="text"] { width: 100%; margin-top: 10px; }
 
-#submit-drill-btn { width: 100%; }
+#submit-drill-btn { width: 100%; border-radius: var(--radius-md); }
+
+@keyframes drill-loading { from { background-position: -70% 0; } to { background-position: 170% 0; } }
+@keyframes modal-in { from { opacity: 0; transform: translateY(16px); } }
 
 @keyframes modal-in { from { opacity: 0; transform: translateY(16px); } }
 

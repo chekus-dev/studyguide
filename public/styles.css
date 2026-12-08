@@ -106,14 +106,8 @@
   background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
   border-color: var(--primary);
 }
-[data-theme="dark"] .chat-log {
-  background: var(--surface-sunken);
-}
-[data-theme="dark"] .message.user .chat-bubble {
-  background: var(--primary);
-  color: #ffffff;
-  border-color: var(--primary);
-}
+[data-theme="dark"] .chat-log { background: var(--surface-sunken); }
+[data-theme="dark"] .message.user .chat-bubble { background: var(--primary); color: #ffffff; border-color: var(--primary); }
 
 /* ---------- 3. RESET & BASE ---------- */
 *, *::before, *::after { box-sizing: border-box; }
@@ -129,15 +123,7 @@ body {
   -webkit-font-smoothing: antialiased;
   transition: background-color 0.3s ease, color 0.3s ease;
 }
-h1, h2, h3, h4 {
-  margin: 0;
-  color: var(--ink);
-  font-family: var(--font-serif);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
+h1, h2, h3, h4 { margin: 0; color: var(--ink); font-family: var(--font-serif); font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; overflow-wrap: anywhere; }
 p, li, span, strong, small { overflow-wrap: anywhere; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: transparent; padding: 0; }
@@ -153,17 +139,7 @@ img, svg { display: block; max-width: 100%; }
 }
 
 /* ---------- 4. THEME TOGGLE BUTTON ---------- */
-.theme-toggle {
-  display: grid;
-  width: 40px;
-  height: 40px;
-  place-items: center;
-  border-radius: 50%;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink);
-  transition: background 0.2s, color 0.2s;
-}
+.theme-toggle { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); transition: background 0.2s, color 0.2s; }
 .theme-toggle:hover { background: var(--surface-soft); }
 .theme-toggle .sun-icon { display: none; width: 20px; height: 20px; }
 .theme-toggle .moon-icon { display: block; width: 20px; height: 20px; }
@@ -172,23 +148,12 @@ img, svg { display: block; max-width: 100%; }
 
 /* ---------- 5. APP SHELL ---------- */
 .app { min-height: 100vh; }
-.main-content {
-  width: calc(100% - var(--sidebar-width));
-  max-width: 1400px;
-  min-height: 100vh;
-  margin-left: var(--sidebar-width);
-  padding: clamp(24px, 3.5vw, 40px);
-  transition: width 0.2s ease, margin 0.2s ease;
-}
+.main-content { width: calc(100% - var(--sidebar-width)); max-width: 1400px; min-height: 100vh; margin-left: var(--sidebar-width); padding: clamp(24px, 3.5vw, 40px); transition: width 0.2s ease, margin 0.2s ease; }
 .page-title { margin: 0; font-size: clamp(28px, 3vw, 36px); font-weight: 700; }
 .page-subtitle { margin: 8px 0 0; max-width: 62ch; color: var(--muted); font-size: 15px; }
 
 /* ---------- 6. SIDEBAR ---------- */
-.sidebar {
-  position: fixed; z-index: 60; inset: 0 auto 0 0; display: flex; flex-direction: column;
-  width: var(--sidebar-width); padding: 24px 16px; background: var(--sidebar-bg);
-  border-right: 1px solid var(--sidebar-line); transition: width 0.2s ease, transform 0.25s ease;
-}
+.sidebar { position: fixed; z-index: 60; inset: 0 auto 0 0; display: flex; flex-direction: column; width: var(--sidebar-width); padding: 24px 16px; background: var(--sidebar-bg); border-right: 1px solid var(--sidebar-line); transition: width 0.2s ease, transform 0.25s ease; }
 .brand { display: flex; align-items: center; gap: 12px; margin: 0 8px 40px; color: #ffffff; font-family: var(--font-serif); font-size: 22px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
 .brand-mark { width: 28px; height: 28px; flex: 0 0 auto; color: var(--sidebar-text); }
 .nav-menu { display: flex; flex-direction: column; gap: 4px; }
@@ -222,6 +187,24 @@ textarea { resize: vertical; }
 .status-message.error   { color: var(--danger); }
 .status-message.pending { color: var(--primary); }
 .status-message.success { color: var(--success); }
+
+/* ---------- 10. NEW: TOAST NOTIFICATIONS ---------- */
+#toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.toast { display: flex; align-items: center; gap: 10px; padding: 12px 18px; background: var(--ink); color: var(--surface); border-radius: var(--radius-md); box-shadow: var(--shadow-3); font-size: 14px; font-weight: 600; opacity: 0; transform: translateY(20px); animation: toast-in 0.3s forwards; pointer-events: auto; }
+.toast.toast-success { background: var(--success); color: #ffffff; }
+.toast.toast-error { background: var(--danger); color: #ffffff; }
+.toast.toast-info { background: var(--primary); color: #ffffff; }
+.toast.fade-out { animation: toast-out 0.3s forwards; }
+@keyframes toast-in { to { opacity: 1; transform: translateY(0); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(20px); } }
+
+/* ---------- 11. NEW: LOADING OVERLAY ---------- */
+.loading-overlay { position: fixed; inset: 0; z-index: 9998; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(248, 247, 244, 0.85); backdrop-filter: blur(4px); opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+[data-theme="dark"] .loading-overlay { background: rgba(15, 23, 42, 0.85); }
+.loading-overlay.is-active { opacity: 1; pointer-events: auto; }
+.loading-spinner { width: 40px; height: 40px; border: 3px solid var(--line-strong); border-top-color: var(--primary); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 16px; }
+.loading-text { font-family: var(--font-serif); font-size: 18px; font-weight: 700; color: var(--ink); }
+@keyframes spin { 100% { transform: rotate(360deg); } }
 
 /* Dashboard */
 .home-dashboard { max-width: 1400px; }
@@ -329,11 +312,13 @@ textarea { resize: vertical; }
 
 /* Roadmap */
 .roadmap-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 28px; margin-bottom: 24px; }
+.roadmap-heading-text { flex: 1; min-width: 300px; }
 .roadmap-context { display: inline-block; margin: 0 0 12px; padding: 4px 10px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 600; }
-.roadmap-progress-card { width: min(290px, 35%); flex: 0 0 auto; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
-.roadmap-progress-card > span { display: block; margin-bottom: 12px; color: var(--ink); font-size: 14px; font-weight: 600; }
+.roadmap-controls { display: flex; align-items: flex-start; gap: 16px; flex-shrink: 0; }
+.roadmap-progress-card { width: 260px; flex-shrink: 0; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-1); }
+.roadmap-progress-card > span { display: block; margin-bottom: 12px; color: var(--ink); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .roadmap-progress-track { height: 8px; margin-bottom: 16px; }
-.roadmap-progress-card .btn { width: 100%; min-height: 40px; font-size: 13px; }
+.roadmap-progress-card .btn { width: 100%; min-height: 40px; font-size: 13px; white-space: nowrap; padding: 0 10px; }
 .roadmap-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 0.75fr); align-items: start; gap: 24px; }
 
 .step-list { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
@@ -373,7 +358,7 @@ textarea { resize: vertical; }
 /* Chat (Tutor & Review) */
 .chat-container { position: relative; display: flex; width: min(860px, 100%); height: calc(100vh - 110px); max-height: 900px; min-height: 600px; margin: 0 auto; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-2); }
 .chat-header { display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--surface); }
-.chat-header-copy { min-width: 0; }
+.chat-header-copy { min-width: 0; flex: 1; }
 .chat-avatar { display: grid; width: 44px; height: 44px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: var(--primary-soft); color: var(--primary-text); border: 1px solid var(--line); }
 .chat-avatar svg { width: 24px; height: 24px; }
 .chat-header h2 { margin: 0; color: var(--ink); font-size: 18px; }
@@ -387,6 +372,7 @@ textarea { resize: vertical; }
 .message.user { align-self: flex-end; }
 .message.tutor, .message.assistant { align-self: flex-start; }
 .chat-bubble { max-width: 100%; padding: 12px 16px; border-radius: var(--radius-md); color: var(--ink-soft); background: var(--surface); border: 1px solid var(--line); font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+.chat-bubble p, .chat-bubble ul, .chat-bubble ol, .chat-bubble h1, .chat-bubble h2, .chat-bubble h3 { max-width: 75ch; } /* NEW: Fixes eye strain on long text */
 .message.user .chat-bubble { border-radius: 6px 6px 0 6px; background: var(--primary); color: #ffffff; border-color: var(--primary); }
 .message.tutor .chat-bubble, .message.assistant .chat-bubble { border-radius: 6px 6px 6px 0; }
 .message.error .chat-bubble { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
@@ -401,7 +387,7 @@ textarea { resize: vertical; }
 .message-sources a { max-width: 100%; padding: 4px 10px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--primary-text); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .message-sources a:hover { background: var(--primary-soft); border-color: var(--primary); }
 
-.chat-input-area { padding: 14px 20px 16px; border-top: 1px solid var(--line); background: var(--surface); }
+.chat-input-area { padding: 14px 20px 16px; border-top: 1px solid var(--line); background: var(--surface); padding-bottom: max(16px, env(safe-area-inset-bottom)); /* NEW: Mobile keyboard fix */ }
 .chat-suggestions { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 2px; scrollbar-width: none; }
 .chat-suggestions::-webkit-scrollbar { display: none; }
 .chat-suggestions button { flex: 0 0 auto; min-height: 32px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 500; }
@@ -517,7 +503,8 @@ img, svg, video, canvas { max-width: 100%; }
   .dashboard-grid, .roadmap-layout { grid-template-columns: minmax(0, 1fr); }
   .resources-card { position: static; }
   .roadmap-heading { flex-direction: column; }
-  .roadmap-progress-card { width: 100%; }
+  .roadmap-controls { width: 100%; justify-content: space-between; }
+  .roadmap-progress-card { width: auto; flex: 1; }
   .help-steps, .help-tools { grid-template-columns: minmax(0, 1fr); }
   .help-steps { gap: 16px; }
   .video-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -551,7 +538,7 @@ img, svg, video, canvas { max-width: 100%; }
   .chat-log { padding: 14px 10px; }
   .message { max-width: 96%; }
   .chat-bubble { padding: 11px 13px; font-size: 13px; }
-  .chat-input-area { padding: 10px; }
+  .chat-input-area { padding: 10px; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
   .chat-form { gap: 4px; }
   .chat-input { min-height: 42px; padding: 8px 0; font-size: 16px; }
   .field input, .field select, .dashboard-search input, textarea { font-size: 16px; }
@@ -582,62 +569,57 @@ img, svg, video, canvas { max-width: 100%; }
   .step-item, .roadmap-progress-card { break-inside: avoid; box-shadow: none; border-color: #cccccc; }
 }
 
-/* --- ROADMAP HEADER ALIGNMENT FIX --- */
-.roadmap-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 28px;
-  margin-bottom: 24px;
-  flex-wrap: wrap;
+/* --- FIX FOR INVISIBLE TEXT IN AI CODE BLOCKS & TABLES --- */
+
+/* Force dark text in light mode, light text in dark mode for code/pre/tables */
+.markdown-body pre,
+.markdown-body code,
+.markdown-body table,
+.markdown-body th,
+.markdown-body td {
+  color: var(--ink) !important;
 }
 
-.roadmap-heading-text {
-  flex: 1;
-  min-width: 300px; /* Prevents the title from getting squished */
-}
-
-.roadmap-controls {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  flex-shrink: 0;
-}
-
-.roadmap-progress-card {
-  width: 260px; /* Fixed width stops it from shrinking */
-  flex-shrink: 0;
-  padding: 20px;
+/* Style the code blocks so they stand out nicely */
+.markdown-body pre {
+  background-color: var(--surface-soft) !important;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  overflow-x: auto;
+  margin: 12px 0;
 }
 
-.roadmap-progress-card > span {
-  display: block;
-  margin-bottom: 12px;
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap; /* Prevents "compl ete" text wrap */
+.markdown-body code {
+  background-color: var(--surface-soft);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.9em;
 }
 
-.roadmap-progress-card .btn {
+/* Add proper styling for AI-generated tables */
+.markdown-body table {
   width: 100%;
-  min-height: 40px;
-  font-size: 13px;
-  white-space: nowrap; /* Prevents button text from overflowing */
-  padding: 0 10px;
+  border-collapse: collapse;
+  margin: 16px 0;
+  font-size: 14px;
+}
+.markdown-body th,
+.markdown-body td {
+  border: 1px solid var(--line);
+  padding: 8px 12px;
+  text-align: left;
+}
+.markdown-body th {
+  background-color: var(--surface-soft);
+  font-weight: 600;
 }
 
-@media (max-width: 900px) {
-  .roadmap-controls {
-    width: 100%;
-    justify-content: space-between;
-  }
-  .roadmap-progress-card {
-    flex: 1;
-    width: auto;
-  }
+/* Add styling for blockquotes */
+.markdown-body blockquote {
+  border-left: 4px solid var(--primary);
+  padding-left: 16px;
+  margin: 12px 0;
+  color: var(--muted);
+  font-style: italic;
 }

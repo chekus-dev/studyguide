@@ -12,27 +12,60 @@ if (!Array.isArray(state.drillQuestionHistory)) state.drillQuestionHistory = [];
 const COURSES_KEY = "study-guide-courses";
 const SUBJECT_PREFERENCE_KEY = "study-guide-subject";
 
+// --- NEW: TOAST & LOADING UTILITIES ---
+function initGlobalUI() {
+  if (!document.getElementById("toast-container")) {
+    const toastContainer = document.createElement("div");
+    toastContainer.id = "toast-container";
+    document.body.appendChild(toastContainer);
+  }
+  if (!document.getElementById("loading-overlay")) {
+    const loader = document.createElement("div");
+    loader.id = "loading-overlay";
+    loader.className = "loading-overlay";
+    loader.innerHTML = `
+      <div class="loading-spinner"></div>
+      <div class="loading-text" id="loading-text">Generating...</div>
+    `;
+    document.body.appendChild(loader);
+  }
+}
+initGlobalUI();
+
+function showToast(message, type = "info") {
+  const container = document.getElementById("toast-container");
+  const toast = document.createElement("div");
+  toast.className = `toast toast-${type}`;
+  toast.textContent = message;
+  container.appendChild(toast);
+  
+  setTimeout(() => {
+    toast.classList.add("fade-out");
+    toast.addEventListener("animationend", () => toast.remove());
+  }, 3000);
+}
+
+function showLoading(text = "Generating lesson plan...") {
+  const overlay = document.getElementById("loading-overlay");
+  document.getElementById("loading-text").textContent = text;
+  overlay.classList.add("is-active");
+}
+
+function hideLoading() {
+  document.getElementById("loading-overlay").classList.remove("is-active");
+}
+// ------------------------------------
+
 function getSubjectLabel(subject) {
   if (subject === "english" || subject === "english_language") return "English Language";
   if (subject === "computer_studies") return "Computer Studies";
   const subjectLabels = {
-    mathematics: "Mathematics",
-    basic_science: "Basic Science",
-    basic_technology: "Basic Technology",
-    social_studies: "Social Studies",
-    civic_education: "Civic Education",
-    agricultural_science: "Agricultural Science",
-    business_studies: "Business Studies",
-    biology: "Biology",
-    chemistry: "Chemistry",
-    physics: "Physics",
-    economics: "Economics",
-    government: "Government",
-    literature_in_english: "Literature in English",
-    geography: "Geography"
+    mathematics: "Mathematics", basic_science: "Basic Science", basic_technology: "Basic Technology",
+    social_studies: "Social Studies", civic_education: "Civic Education", agricultural_science: "Agricultural Science",
+    business_studies: "Business Studies", biology: "Biology", chemistry: "Chemistry", physics: "Physics",
+    economics: "Economics", government: "Government", literature_in_english: "Literature in English", geography: "Geography"
   };
-  if (subjectLabels[subject]) return subjectLabels[subject];
-  return subject || "General Studies";
+  return subjectLabels[subject] || subject || "General Studies";
 }
 
 function normalizeDrillQuestion(question) {
@@ -47,10 +80,8 @@ function getSavedCourses() {
 function saveCurrentCourse() {
   if (!state.topic || !Array.isArray(state.steps) || state.steps.length === 0) return;
   if (!state.courseId) {
-    state.courseId = globalThis.crypto?.randomUUID?.()
-      || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    state.courseId = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   }
-
   const courses = getSavedCourses();
   const course = { ...state, busy: false, updatedAt: new Date().toISOString() };
   const existingIndex = courses.findIndex((savedCourse) => savedCourse.courseId === course.courseId);
@@ -67,81 +98,36 @@ function saveState() {
 function renderSavedCourses() {
   const list = $("#saved-course-list");
   if (!list) return;
-
   const courses = getSavedCourses().sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
-  
   $("#course-library-count").textContent = `${courses.length} ${courses.length === 1 ? "lesson" : "lessons"}`;
   list.replaceChildren();
-
   if (courses.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "course-library-empty";
-    empty.textContent = "No saved lessons yet. Create a lesson to add your first one.";
-    list.appendChild(empty);
+    list.innerHTML = `<p class="course-library-empty">No saved lessons yet. Create a lesson to add your first one.</p>`;
     return;
   }
-
   courses.forEach((course) => {
     const card = document.createElement("article");
     card.className = "saved-course-item";
-
-    const details = document.createElement("div");
-    details.className = "saved-course-details";
-    const title = document.createElement("h3");
-    title.textContent = course.topic || "Untitled lesson";
-    const meta = document.createElement("p");
-    const subject = getSubjectLabel(course.subject);
-    meta.textContent = `${subject} · ${course.level || "Class level not set"} · ${course.steps.length} steps`;
-    details.append(title, meta);
-
-    const progressTrack = document.createElement("div");
-    progressTrack.className = "saved-course-progress";
-    progressTrack.setAttribute("role", "progressbar");
-    progressTrack.setAttribute("aria-label", `Progress for ${course.topic || "saved lesson"}`);
-    progressTrack.setAttribute("aria-valuemin", "0");
-    progressTrack.setAttribute("aria-valuemax", "100");
-    const progress = document.createElement("span");
-    const percent = Math.min(100, Math.max(0, Math.round((course.activeStep / course.steps.length) * 100)));
-    progressTrack.setAttribute("aria-valuenow", String(percent));
-    progressTrack.setAttribute("aria-valuetext", `${percent}% complete`);
-    progress.style.width = `${percent}%`;
-    progressTrack.appendChild(progress);
-
-    const actions = document.createElement("div");
-    actions.className = "saved-course-actions";
-    const openButton = document.createElement("button");
-    openButton.className = "saved-course-open";
-    openButton.type = "button";
-    openButton.dataset.courseAction = "open";
-    openButton.dataset.courseId = course.courseId;
-    openButton.textContent = state.courseId === course.courseId ? "Continue" : "Open lesson";
-    const removeButton = document.createElement("button");
-    removeButton.className = "saved-course-remove";
-    removeButton.type = "button";
-    removeButton.dataset.courseAction = "remove";
-    removeButton.dataset.courseId = course.courseId;
-    removeButton.setAttribute("aria-label", `Remove ${course.topic || "untitled lesson"}`);
-    removeButton.textContent = "Remove";
-    actions.append(openButton, removeButton);
-
-    card.append(details, progressTrack, actions);
+    card.innerHTML = `
+      <div class="saved-course-details">
+        <h3>${course.topic || "Untitled lesson"}</h3>
+        <p>${getSubjectLabel(course.subject)} · ${course.level || "Class not set"} · ${course.steps.length} steps</p>
+      </div>
+      <div class="saved-course-progress"><span style="width: ${Math.min(100, Math.max(0, Math.round((course.activeStep / course.steps.length) * 100)))}%"></span></div>
+      <div class="saved-course-actions">
+        <button class="saved-course-open" data-course-action="open" data-course-id="${course.courseId}">${state.courseId === course.courseId ? "Continue" : "Open lesson"}</button>
+        <button class="saved-course-remove" data-course-action="remove" data-course-id="${course.courseId}">Remove</button>
+      </div>
+    `;
     list.appendChild(card);
   });
 }
 
 function renderDashboardOverview() {
   const courses = getSavedCourses();
-  const completedSteps = courses.reduce((total, course) => {
-    const stepCount = Array.isArray(course.steps) ? course.steps.length : 0;
-    return total + Math.min(Math.max(Number(course.activeStep) || 0, 0), stepCount);
-  }, 0);
-  const completedReviews = courses.reduce((total, course) => (
-    total + (Array.isArray(course.reviewPassed) ? course.reviewPassed.length : 0)
-  ), 0);
-  const completedLessons = courses.filter((course) => (
-    Array.isArray(course.steps) && course.steps.length > 0
-    && (Number(course.activeStep) || 0) >= course.steps.length
-  )).length;
+  const completedSteps = courses.reduce((total, course) => total + Math.min(Math.max(Number(course.activeStep) || 0, 0), course.steps.length), 0);
+  const completedReviews = courses.reduce((total, course) => total + (course.reviewPassed?.length || 0), 0);
+  const completedLessons = courses.filter((course) => (Number(course.activeStep) || 0) >= course.steps.length).length;
 
   $("#dashboard-stat-lessons").textContent = String(courses.length);
   $("#dashboard-stat-steps").textContent = String(completedSteps);
@@ -155,61 +141,37 @@ function renderDashboardOverview() {
   const progressList = $("#dashboard-progress-list");
   progressList.replaceChildren();
   if (courses.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "dashboard-empty-state";
-    empty.textContent = "Your lesson progress will appear here after you create a lesson.";
-    progressList.appendChild(empty);
+    progressList.innerHTML = `<p class="dashboard-empty-state">Your lesson progress will appear here after you create a lesson.</p>`;
     return;
   }
-
-  courses
-    .slice()
-    .sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0))
-    .slice(0, 4)
-    .forEach((course) => {
-      const stepCount = Array.isArray(course.steps) ? course.steps.length : 0;
-      const completed = Math.min(Math.max(Number(course.activeStep) || 0, 0), stepCount);
-      const percent = stepCount ? Math.round((completed / stepCount) * 100) : 0;
-      const row = document.createElement("div");
-      row.className = "dashboard-progress-row";
-
-      const details = document.createElement("div");
-      details.className = "dashboard-progress-details";
-      const title = document.createElement("strong");
-      title.textContent = course.topic || "Untitled lesson";
-      const metadata = document.createElement("span");
-      metadata.textContent = `${getSubjectLabel(course.subject)} · ${course.level || "Class not set"} · ${completed}/${stepCount} steps`;
-      details.append(title, metadata);
-
-      const track = document.createElement("div");
-      track.className = "dashboard-progress-track";
-      track.setAttribute("role", "progressbar");
-      track.setAttribute("aria-label", `${course.topic || "Lesson"} progress`);
-      track.setAttribute("aria-valuemin", "0");
-      track.setAttribute("aria-valuemax", "100");
-      track.setAttribute("aria-valuenow", String(percent));
-      track.setAttribute("aria-valuetext", `${percent}% complete`);
-      const fill = document.createElement("span");
-      fill.style.width = `${percent}%`;
-      track.appendChild(fill);
-
-      const value = document.createElement("span");
-      value.className = "dashboard-progress-value";
-      value.textContent = `${percent}%`;
-      row.append(details, track, value);
-      progressList.appendChild(row);
-    });
+  courses.slice().sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0)).slice(0, 4).forEach((course) => {
+    const stepCount = course.steps.length;
+    const completed = Math.min(Math.max(Number(course.activeStep) || 0, 0), stepCount);
+    const percent = stepCount ? Math.round((completed / stepCount) * 100) : 0;
+    const row = document.createElement("div");
+    row.className = "dashboard-progress-row";
+    row.innerHTML = `
+      <div class="dashboard-progress-details">
+        <strong>${course.topic}</strong>
+        <span>${getSubjectLabel(course.subject)} · ${course.level} · ${completed}/${stepCount} steps</span>
+      </div>
+      <div class="dashboard-progress-track"><span style="width: ${percent}%"></span></div>
+      <span class="dashboard-progress-value">${percent}%</span>
+    `;
+    progressList.appendChild(row);
+  });
 }
 
-// --- PERFECT MARKDOWN PARSER USING MARKED.JS ---
 function renderMarkdown(container, markdown) {
   container.classList.add("markdown-body");
-  // Parse the markdown into HTML using marked.js
-  container.innerHTML = marked.parse(String(markdown));
+  if (typeof marked !== 'undefined') {
+    container.innerHTML = marked.parse(String(markdown));
+  } else {
+    container.textContent = String(markdown);
+  }
 }
 
 async function requestTutor({ mode, message, history }) {
-  console.log("Sending request to /chat...");
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 120000);
   let response;
@@ -217,38 +179,22 @@ async function requestTutor({ mode, message, history }) {
     response = await fetch("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        subject: state.subject,
-        level: state.level,
-        topic: state.topic,
-        mode,
-        message,
-        history
-      }),
+      body: JSON.stringify({ subject: state.subject, level: state.level, topic: state.topic, mode, message, history }),
       signal: controller.signal
     });
   } catch (error) {
-    console.error("Fetch Error:", error);
-    if (error.name === "AbortError") {
-      throw new Error("Tutor request timed out after 2 minutes. Please try again.");
-    }
+    if (error.name === "AbortError") throw new Error("Tutor request timed out after 2 minutes.");
     throw error;
   } finally {
     clearTimeout(timeoutId);
   }
 
   let result;
-  try {
-    result = await response.json(); 
-  } catch (e) {
-    throw new Error("Server returned invalid data (is your Node server running?)");
-  }
-
+  try { result = await response.json(); } catch (e) { throw new Error("Server returned invalid data."); }
   if (!response.ok || result.error) throw new Error(result.error || "Request failed"); 
   return result;
 }
 
-// --- INIT HOME ---
 function initHome() {
   saveState();
   renderSavedCourses();
@@ -261,24 +207,14 @@ function initHome() {
   if (!subjectSelect.value) subjectSelect.value = "computer_studies";
   classSelect.value = state.level || "JSS1";
   const topicInput = $("#topic");
+  
   const updateTopicPlaceholder = () => {
     const placeholders = {
-      computer_studies: "e.g. Spreadsheet formulas",
-      english_language: "e.g. Prepositions",
-      mathematics: "e.g. Quadratic equations",
-      basic_science: "e.g. The digestive system",
-      basic_technology: "e.g. Energy conversion",
-      social_studies: "e.g. National integration",
-      civic_education: "e.g. Fundamental human rights",
-      agricultural_science: "e.g. Crop production",
-      business_studies: "e.g. Record keeping",
-      biology: "e.g. Cell structure",
-      chemistry: "e.g. Chemical bonding",
-      physics: "e.g. Newton's laws of motion",
-      economics: "e.g. Demand and supply",
-      government: "e.g. Arms of government",
-      literature_in_english: "e.g. Poetry analysis",
-      geography: "e.g. Map reading"
+      computer_studies: "e.g. Spreadsheet formulas", english_language: "e.g. Prepositions", mathematics: "e.g. Quadratic equations",
+      basic_science: "e.g. The digestive system", basic_technology: "e.g. Energy conversion", social_studies: "e.g. National integration",
+      civic_education: "e.g. Fundamental human rights", agricultural_science: "e.g. Crop production", business_studies: "e.g. Record keeping",
+      biology: "e.g. Cell structure", chemistry: "e.g. Chemical bonding", physics: "e.g. Newton's laws of motion",
+      economics: "e.g. Demand and supply", government: "e.g. Arms of government", literature_in_english: "e.g. Poetry analysis", geography: "e.g. Map reading"
     };
     topicInput.placeholder = placeholders[subjectSelect.value] || "e.g. Enter a syllabus topic";
   };
@@ -290,6 +226,7 @@ function initHome() {
     homeStatus.textContent = message;
     homeStatus.className = `status-message${type ? ` ${type}` : ""}`;
   };
+  
   subjectSelect.addEventListener("change", () => {
     localStorage.setItem(SUBJECT_PREFERENCE_KEY, subjectSelect.value);
     updateTopicPlaceholder();
@@ -299,24 +236,29 @@ function initHome() {
   $("#saved-course-list").addEventListener("click", (event) => {
     const button = event.target.closest("[data-course-action]");
     if (!button) return;
-
     const courseId = button.dataset.courseId;
+    
     if (button.dataset.courseAction === "open") {
-      const course = getSavedCourses().find((savedCourse) => savedCourse.courseId === courseId);
+      const course = getSavedCourses().find((c) => c.courseId === courseId);
       if (!course) return;
       state = { ...course, busy: false };
       saveState();
       window.location.assign("/roadmap");
       return;
     }
-
+    
     if (button.dataset.courseAction === "remove") {
-      const remainingCourses = getSavedCourses().filter((course) => course.courseId !== courseId);
+      const remainingCourses = getSavedCourses().filter((c) => c.courseId !== courseId);
       localStorage.setItem(COURSES_KEY, JSON.stringify(remainingCourses));
+      
+      // NEW: Show Toast instead of reloading immediately
+      showToast("Lesson removed", "success");
+      
       if (state.courseId === courseId) {
         state = { ...state, courseId: null, topic: "", steps: [], activeStep: 0, history: [], hintCount: 1, busy: false, drillQuestionHistory: [] };
         saveState();
-        window.location.reload();
+        // Let the toast play, then reload
+        setTimeout(() => window.location.reload(), 1000);
         return;
       }
       renderSavedCourses();
@@ -332,9 +274,6 @@ function initHome() {
     $("#active-course-meta").textContent = `${getSubjectLabel(state.subject)} · ${state.level || "Class level not set"}`;
     $("#active-course-percent").textContent = `${percent}%`;
     $("#active-course-progress").style.width = `${percent}%`;
-    const progressTrack = $("#active-course-progress").parentElement;
-    progressTrack.setAttribute("aria-valuenow", String(percent));
-    progressTrack.setAttribute("aria-valuetext", `${percent}% complete`);
     $("#active-course-step").textContent = `Currently on Step ${state.activeStep + 1} of ${state.steps.length}`;
     $("#resume-btn").addEventListener("click", () => window.location.assign("/roadmap"));
   } else {
@@ -347,7 +286,6 @@ function initHome() {
   if (lessonBuilderForm) {
     lessonBuilderForm.addEventListener("submit", async (e) => {
       e.preventDefault(); 
-      console.log("Generate button clicked!");
       
       const topic = $("#topic").value.trim(); 
       if (!topic) { 
@@ -358,15 +296,13 @@ function initHome() {
       saveState();
       state = { ...state, courseId: null, subject: subjectSelect.value, level: $("#class-level").value, topic, steps: [], activeStep: 0, history: [], hintCount: 1, reviewPassed: [], drillQuestionHistory: [] };
       saveState();
-      setHomeStatus("Creating your lesson plan…", "pending");
+      setHomeStatus("");
       
-      const submitBtn = $("#start-learning");
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Generating...";
+      // NEW: Show the loading overlay
+      showLoading("Designing your syllabus...");
       
       try {
         const res = await requestTutor({ mode: "roadmap", message: topic, history: [] });
-        console.log("Response from server:", res);
         
         const rawLines = res.reply.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
         const extractedSteps = [];
@@ -383,22 +319,16 @@ function initHome() {
         }
 
         saveState(); 
-        console.log("Success! Redirecting to roadmap...");
         window.location.assign("/roadmap");
         
       } catch (e) { 
-        console.error("Generation failed:", e);
+        hideLoading();
         setHomeStatus(`Failed: ${e.message}`, "error");
-        submitBtn.disabled = false; 
-        submitBtn.textContent = "Generate Lesson Plan →";
       }
     });
-  } else {
-    console.error("Could not find the lesson builder form in the HTML!");
   }
 }
 
-// --- INIT ROADMAP ---
 async function initRoadmap() {
   if (!state.topic || state.steps.length === 0) { 
     $("#roadmap-empty").style.display = "block"; $("#roadmap-content").style.display = "none"; return; 
@@ -412,9 +342,9 @@ async function initRoadmap() {
   const roadmapPercent = Math.round((completedSteps / state.steps.length) * 100);
   $("#roadmap-progress-label").textContent = `${completedSteps} of ${state.steps.length} steps complete`;
   $("#roadmap-progress").setAttribute("aria-valuenow", String(roadmapPercent));
-  $("#roadmap-progress").setAttribute("aria-valuetext", `${roadmapPercent}% complete`);
   $("#roadmap-progress-fill").style.width = `${roadmapPercent}%`;
   $("#print-roadmap").addEventListener("click", () => window.print());
+  
   const stepList = $("#step-list"); stepList.innerHTML = "";
   
   state.steps.forEach((step, index) => {
@@ -434,7 +364,7 @@ async function initRoadmap() {
     
     const text = document.createElement("div"); 
     text.className = "step-text markdown-body"; 
-    renderMarkdown(text, step); // Uses marked.js
+    renderMarkdown(text, step);
     
     const stepStatus = document.createElement("span");
     stepStatus.className = "step-status";
@@ -443,7 +373,6 @@ async function initRoadmap() {
     stepList.append(li);
   });
 
-  // Drill Logic
   $("#mark-complete-btn").addEventListener("click", () => {
     if (!Array.isArray(state.reviewPassed) || !state.reviewPassed[state.activeStep]) {
       saveState();
@@ -481,10 +410,7 @@ async function initRoadmap() {
 
       const previousQuestionKeys = new Set(previousQuestions.map(normalizeDrillQuestion));
       const currentQuestionKeys = questions.map((question) => normalizeDrillQuestion(question.question));
-      if (
-        currentQuestionKeys.some((question) => !question || previousQuestionKeys.has(question))
-        || new Set(currentQuestionKeys).size !== currentQuestionKeys.length
-      ) {
+      if (currentQuestionKeys.some((question) => !question || previousQuestionKeys.has(question)) || new Set(currentQuestionKeys).size !== currentQuestionKeys.length) {
         $("#drill-questions").innerHTML = "<p style='color: #EF4444;'>This drill repeated a previous question. Please try again.</p>";
         return;
       }
@@ -552,17 +478,13 @@ async function initRoadmap() {
           } else {
             state.activeStep = state.steps.length;
             saveState();
+            showToast("Course completed! Excellent work.", "success");
             $("#drill-result").classList.add("drill-result-success");
             $("#drill-result").textContent = `🎉 Congratulations! You passed with ${correct}/${qDivs.length} correct and completed the course!`;
             $("#submit-drill-btn").textContent = "Finish course";
             $("#submit-drill-btn").onclick = () => {
-              state.topic = "";
-              state.steps = [];
-              state.activeStep = 0;
-              state.history = [];
-              state.reviewPassed = [];
-              state.drillQuestionHistory = [];
-              state.courseId = null;
+              state.topic = ""; state.steps = []; state.activeStep = 0; state.history = [];
+              state.reviewPassed = []; state.drillQuestionHistory = []; state.courseId = null;
               saveState();
               window.location.assign("/");
             };
@@ -570,12 +492,8 @@ async function initRoadmap() {
         } else {
           $("#drill-result").innerHTML = `<span style="color: #EF4444;">You got ${correct}/${qDivs.length}. You must pass to proceed.</span>`;
           $("#submit-drill-btn").textContent = "Review with AI Tutor";
-
           $("#submit-drill-btn").onclick = () => {
-            state.history.push({ 
-              role: "user", 
-              content: `I just failed the drill for the step: "${state.steps[state.activeStep]}". Can you please explain this specific concept to me again in simpler terms?` 
-            });
+            state.history.push({ role: "user", content: `I just failed the drill for the step: "${state.steps[state.activeStep]}". Can you please explain this specific concept to me again in simpler terms?` });
             saveState();
             window.location.assign("/tutor");
           };
@@ -584,13 +502,10 @@ async function initRoadmap() {
     })
     .catch(err => {
       clearTimeout(timeoutId);
-      $("#drill-questions").textContent = err.name === "AbortError"
-        ? "Drill generation timed out. Please try again."
-        : err.message || "Unable to reach the drill service. Check your connection and try again.";
+      $("#drill-questions").textContent = err.name === "AbortError" ? "Drill generation timed out. Please try again." : err.message || "Unable to reach the drill service. Check your connection and try again.";
     });
   });
 
-  // Resources
   try {
     $("#resource-list").innerHTML = "<p style='font-size:14px; color:var(--muted);'>Searching Google for links...</p>";
     const res = await fetch(`/resources?subject=${state.subject}&level=${state.level}&topic=${encodeURIComponent(state.topic)}`);
@@ -602,21 +517,13 @@ async function initRoadmap() {
         const a = document.createElement("a");
         a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer";
         a.className = "resource-link";
-        const title = document.createElement("strong");
-        title.textContent = r.title;
-        const url = document.createElement("span");
-        url.textContent = r.url;
-        const reason = document.createElement("small");
-        reason.textContent = r.reason || "";
-        a.append(title, url, reason);
+        a.innerHTML = `<strong>${r.title}</strong><span>${r.url}</span><small>${r.reason || ""}</small>`;
         list.appendChild(a);
       });
     } else {
       list.innerHTML = "<p style='font-size:14px; color:var(--muted);'>No specific links found for this topic.</p>";
     }
-  } catch (e) {
-    $("#resource-list").innerHTML = "<p style='font-size:14px; color:#EF4444;'>Could not load resources.</p>";
-  }
+  } catch (e) { $("#resource-list").innerHTML = "<p style='font-size:14px; color:#EF4444;'>Could not load resources.</p>"; }
 
   $("#start-tutor").addEventListener("click", () => {
     if (state.history.length === 0) state.pendingQuizStart = true;
@@ -624,118 +531,58 @@ async function initRoadmap() {
   });
 }
 
-// --- INIT TUTOR ---
 function initVoiceInput({ button, input, status, canStart, onLockChange }) {
-  let recorder = null;
-  let mediaStream = null;
-  let recordingChunks = [];
-  let recordingTimeout = null;
-
+  let recorder = null; let mediaStream = null; let recordingChunks = []; let recordingTimeout = null;
   const setRecording = (recording) => {
     button.classList.toggle("is-recording", recording);
     const label = recording ? "Stop voice recording" : "Start voice input";
-    button.setAttribute("aria-label", label);
-    button.title = label;
+    button.setAttribute("aria-label", label); button.title = label;
   };
-
   button.addEventListener("click", async () => {
     if (button.disabled) return;
-    if (recorder?.state === "recording") {
-      recorder.stop();
-      return;
-    }
+    if (recorder?.state === "recording") { recorder.stop(); return; }
     if (canStart && !canStart()) return;
-    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-      status.textContent = "Voice input is not supported in this browser. You can type instead.";
-      return;
-    }
-
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { status.textContent = "Voice input is not supported in this browser. You can type instead."; return; }
     button.disabled = true;
     try {
       mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mimeType = typeof MediaRecorder.isTypeSupported === "function"
-        ? ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((type) => MediaRecorder.isTypeSupported(type))
-        : "";
+      const mimeType = typeof MediaRecorder.isTypeSupported === "function" ? ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((type) => MediaRecorder.isTypeSupported(type)) : "";
       recorder = mimeType ? new MediaRecorder(mediaStream, { mimeType }) : new MediaRecorder(mediaStream);
       recordingChunks = [];
       let recordingFailed = false;
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) recordingChunks.push(event.data);
-      };
-      recorder.onerror = () => {
-        recordingFailed = true;
-        status.textContent = "Microphone recording failed. Please try again.";
-        if (recorder.state === "recording") recorder.stop();
-      };
+      recorder.ondataavailable = (event) => { if (event.data.size > 0) recordingChunks.push(event.data); };
+      recorder.onerror = () => { recordingFailed = true; status.textContent = "Microphone recording failed. Please try again."; if (recorder.state === "recording") recorder.stop(); };
       recorder.onstop = async () => {
         if (recordingTimeout) clearTimeout(recordingTimeout);
         mediaStream?.getTracks().forEach((track) => track.stop());
-        mediaStream = null;
-        setRecording(false);
-        button.disabled = true;
-        onLockChange?.(true);
-
-        if (recordingFailed) {
-          button.disabled = false;
-          onLockChange?.(false);
-          return;
-        }
-
+        mediaStream = null; setRecording(false); button.disabled = true; onLockChange?.(true);
+        if (recordingFailed) { button.disabled = false; onLockChange?.(false); return; }
         const audio = new Blob(recordingChunks, { type: recorder.mimeType || "audio/webm" });
-        if (!audio.size) {
-          status.textContent = "No audio was recorded. Please try again.";
-          button.disabled = false;
-          onLockChange?.(false);
-          return;
-        }
-
+        if (!audio.size) { status.textContent = "No audio was recorded. Please try again."; button.disabled = false; onLockChange?.(false); return; }
         status.textContent = "Transcribing your recording...";
         try {
-          const response = await fetch("/transcribe", {
-            method: "POST",
-            headers: { "Content-Type": audio.type || "audio/webm" },
-            body: audio
-          });
+          const response = await fetch("/transcribe", { method: "POST", headers: { "Content-Type": audio.type || "audio/webm" }, body: audio });
           const result = await response.json().catch(() => ({}));
           if (!response.ok) throw new Error(result.error || "Voice transcription failed. Please try again.");
           if (typeof result.transcript !== "string") throw new Error("The transcription service returned an invalid response.");
-          if (!result.transcript.trim()) {
-            status.textContent = "No speech was recognized. Please try again or type instead.";
-            return;
-          }
+          if (!result.transcript.trim()) { status.textContent = "No speech was recognized. Please try again or type instead."; return; }
           input.value = [input.value.trim(), result.transcript.trim()].filter(Boolean).join(" ");
-          input.dispatchEvent(new Event("input", { bubbles: true }));
-          input.focus();
+          input.dispatchEvent(new Event("input", { bubbles: true })); input.focus();
           status.textContent = "Transcription added. Review it before sending.";
-        } catch (error) {
-          status.textContent = error.message || "Voice transcription failed. Please try again.";
-        } finally {
-          button.disabled = false;
-          onLockChange?.(false);
-        }
+        } catch (error) { status.textContent = error.message || "Voice transcription failed. Please try again."; } 
+        finally { button.disabled = false; onLockChange?.(false); }
       };
-
-      recorder.start();
-      button.disabled = false;
-      setRecording(true);
-      onLockChange?.(true);
+      recorder.start(); button.disabled = false; setRecording(true); onLockChange?.(true);
       status.textContent = "Recording... Select the microphone again to stop.";
-      recordingTimeout = setTimeout(() => {
-        if (recorder?.state === "recording") recorder.stop();
-      }, 60000);
+      recordingTimeout = setTimeout(() => { if (recorder?.state === "recording") recorder.stop(); }, 60000);
     } catch (error) {
-      mediaStream?.getTracks().forEach((track) => track.stop());
-      mediaStream = null;
-      button.disabled = false;
-      status.textContent = error.name === "NotAllowedError"
-        ? "Allow microphone access in your browser to use voice input."
-        : "Could not start the microphone. Check your browser permissions and try again.";
+      mediaStream?.getTracks().forEach((track) => track.stop()); mediaStream = null; button.disabled = false;
+      status.textContent = error.name === "NotAllowedError" ? "Allow microphone access in your browser to use voice input." : "Could not start the microphone. Check your browser permissions and try again.";
     }
   });
 }
 
 let activeSpeechButton = null;
-
 function getTutorVoice() {
   const voices = window.speechSynthesis.getVoices();
   const englishVoices = voices.filter((voice) => /^en(?:[-_]|$)/i.test(voice.lang));
@@ -744,87 +591,33 @@ function getTutorVoice() {
 }
 
 function createSpeakButton(bubble) {
-  const speakButton = document.createElement("button");
-  speakButton.className = "message-speak";
-  speakButton.type = "button";
-  speakButton.textContent = "Read aloud";
-  speakButton.setAttribute("aria-label", "Read tutor response aloud");
-  if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
-    speakButton.disabled = true;
-    speakButton.title = "Read aloud is not supported in this browser.";
-    return speakButton;
-  }
+  const speakButton = document.createElement("button"); speakButton.className = "message-speak"; speakButton.type = "button"; speakButton.textContent = "Read aloud"; speakButton.setAttribute("aria-label", "Read tutor response aloud");
+  if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) { speakButton.disabled = true; speakButton.title = "Read aloud is not supported in this browser."; return speakButton; }
   speakButton.addEventListener("click", () => {
-    if (activeSpeechButton === speakButton) {
-      window.speechSynthesis.cancel();
-      activeSpeechButton = null;
-      speakButton.textContent = "Read aloud";
-      speakButton.setAttribute("aria-label", "Read tutor response aloud");
-      return;
-    }
-
-    if (activeSpeechButton) {
-      activeSpeechButton.textContent = "Read aloud";
-      activeSpeechButton.setAttribute("aria-label", "Read tutor response aloud");
-    }
+    if (activeSpeechButton === speakButton) { window.speechSynthesis.cancel(); activeSpeechButton = null; speakButton.textContent = "Read aloud"; speakButton.setAttribute("aria-label", "Read tutor response aloud"); return; }
+    if (activeSpeechButton) { activeSpeechButton.textContent = "Read aloud"; activeSpeechButton.setAttribute("aria-label", "Read tutor response aloud"); }
     window.speechSynthesis.cancel();
-
     const utterance = new SpeechSynthesisUtterance(bubble.textContent.trim());
-    utterance.lang = document.documentElement.lang || "en-US";
-    utterance.pitch = 1.15;
-    utterance.rate = 0.95;
+    utterance.lang = document.documentElement.lang || "en-US"; utterance.pitch = 1.15; utterance.rate = 0.95;
     const voice = getTutorVoice();
-    if (voice) {
-      utterance.voice = voice;
-      utterance.lang = voice.lang;
-    }
-    activeSpeechButton = speakButton;
-    speakButton.textContent = "Stop audio";
-    speakButton.setAttribute("aria-label", "Stop reading aloud");
-    const resetButton = () => {
-      if (activeSpeechButton !== speakButton) return;
-      activeSpeechButton = null;
-      speakButton.textContent = "Read aloud";
-      speakButton.setAttribute("aria-label", "Read tutor response aloud");
-    };
-    utterance.onend = resetButton;
-    utterance.onerror = resetButton;
-    window.speechSynthesis.speak(utterance);
+    if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }
+    activeSpeechButton = speakButton; speakButton.textContent = "Stop audio"; speakButton.setAttribute("aria-label", "Stop reading aloud");
+    const resetButton = () => { if (activeSpeechButton !== speakButton) return; activeSpeechButton = null; speakButton.textContent = "Read aloud"; speakButton.setAttribute("aria-label", "Read tutor response aloud"); };
+    utterance.onend = resetButton; utterance.onerror = resetButton; window.speechSynthesis.speak(utterance);
   });
   return speakButton;
 }
 
 function addMessage(role, text, sources = []) {
-  const chatLog = $("#chat-log");
-  const row = document.createElement("div");
-  row.className = `message ${role}`;
-
-  const bubble = document.createElement("div");
-  bubble.className = "chat-bubble"; 
-  renderMarkdown(bubble, text); 
-  row.append(bubble);
-
-  if (role === "tutor" || role === "assistant") {
-    row.append(createSpeakButton(bubble));
-  }
-
+  const chatLog = $("#chat-log"); const row = document.createElement("div"); row.className = `message ${role}`;
+  const bubble = document.createElement("div"); bubble.className = "chat-bubble"; renderMarkdown(bubble, text); row.append(bubble);
+  if (role === "tutor" || role === "assistant") { row.append(createSpeakButton(bubble)); }
   if (sources && sources.length > 0) {
-    const sourceContainer = document.createElement("div");
-    sourceContainer.className = "message-sources";
-    const label = document.createElement("span");
-    label.className = "message-sources-label";
-    label.textContent = "Helpful sources";
-    sourceContainer.appendChild(label);
-    
-    sources.forEach(s => {
-      const link = document.createElement("a");
-      link.href = s.url; link.target = "_blank"; link.rel = "noopener noreferrer";
-      link.textContent = s.title;
-      sourceContainer.appendChild(link);
-    });
+    const sourceContainer = document.createElement("div"); sourceContainer.className = "message-sources";
+    const label = document.createElement("span"); label.className = "message-sources-label"; label.textContent = "Helpful sources"; sourceContainer.appendChild(label);
+    sources.forEach(s => { const link = document.createElement("a"); link.href = s.url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = s.title; sourceContainer.appendChild(link); });
     row.appendChild(sourceContainer);
   }
-  
   chatLog.append(row); chatLog.scrollTop = chatLog.scrollHeight; 
 }
 
@@ -839,9 +632,7 @@ async function initTutor() {
     state.history.forEach(msg => addMessage(msg.role === 'user' ? 'user' : 'tutor', msg.content));
     const lastMsg = state.history[state.history.length - 1];
     if (lastMsg && lastMsg.role === 'user' && lastMsg.content.includes("failed the drill")) {
-      const msgToSend = lastMsg.content;
-      state.history.pop(); 
-      sendChat(msgToSend, "chat", false); 
+      const msgToSend = lastMsg.content; state.history.pop(); sendChat(msgToSend, "chat", false); 
     }
   } else {
     const activeStep = state.steps[state.activeStep] || state.topic;
@@ -850,153 +641,72 @@ async function initTutor() {
   
   answerInput.disabled = false; sendAnswer.disabled = false; if ($("#check-attempt")) $("#check-attempt").disabled = false; 
   if ($("#check-attempt") && Array.isArray(state.reviewPassed) && state.reviewPassed[state.activeStep]) {
-    $("#check-attempt").textContent = "Review passed";
-    $("#check-attempt").disabled = true;
+    $("#check-attempt").textContent = "Review passed"; $("#check-attempt").disabled = true;
   }
   
   const updateHints = () => {
-    chatProgress.innerHTML = ""; 
-    chatProgress.setAttribute("aria-valuenow", String(Math.min(4, Math.max(0, state.hintCount))));
-    for (let i = 0; i < 4; i++) {
-      const span = document.createElement("span");
-      span.style.background = i < state.hintCount ? "var(--primary)" : "var(--line)";
-      chatProgress.append(span);
-    }
+    chatProgress.innerHTML = ""; chatProgress.setAttribute("aria-valuenow", String(Math.min(4, Math.max(0, state.hintCount))));
+    for (let i = 0; i < 4; i++) { const span = document.createElement("span"); span.style.background = i < state.hintCount ? "var(--primary)" : "var(--line)"; chatProgress.append(span); }
     anotherHint.disabled = state.hintCount >= 4 || state.busy;
   };
   updateHints();
 
   const addVideoResults = (data) => {
-    const row = document.createElement("div");
-    row.className = "message tutor";
-    const bubble = document.createElement("div");
-    bubble.className = "chat-bubble chat-video-bubble";
-
-    const intro = document.createElement("p");
-    intro.className = "chat-video-intro";
-    bubble.append(intro);
-
+    const row = document.createElement("div"); row.className = "message tutor";
+    const bubble = document.createElement("div"); bubble.className = "chat-bubble chat-video-bubble";
+    const intro = document.createElement("p"); intro.className = "chat-video-intro"; bubble.append(intro);
     const videos = Array.isArray(data.videos) ? data.videos : [];
     if (videos.length) {
       intro.textContent = `Video lessons for ${state.topic} (${getSubjectLabel(state.subject)}, ${state.level || "your class"}):`;
-      const frameSlot = document.createElement("div");
-      frameSlot.className = "chat-video-frame";
-      frameSlot.hidden = true;
-      const list = document.createElement("div");
-      list.className = "chat-video-list";
-
+      const frameSlot = document.createElement("div"); frameSlot.className = "chat-video-frame"; frameSlot.hidden = true;
+      const list = document.createElement("div"); list.className = "chat-video-list";
       videos.forEach((video) => {
-        const card = document.createElement("button");
-        card.type = "button";
-        card.className = "video-card chat-video-card";
-
-        const thumb = document.createElement("img");
-        thumb.src = `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`;
-        thumb.alt = "";
-        thumb.loading = "lazy";
-
-        const copy = document.createElement("span");
-        copy.className = "video-card-copy";
-        const title = document.createElement("strong");
-        title.textContent = video.title;
-        const meta = document.createElement("small");
-        meta.textContent = "YouTube";
-        copy.append(title, meta);
-
-        card.append(thumb, copy);
+        const card = document.createElement("button"); card.type = "button"; card.className = "video-card chat-video-card";
+        const thumb = document.createElement("img"); thumb.src = `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`; thumb.alt = ""; thumb.loading = "lazy";
+        const copy = document.createElement("span"); copy.className = "video-card-copy";
+        const title = document.createElement("strong"); title.textContent = video.title;
+        const meta = document.createElement("small"); meta.textContent = "YouTube";
+        copy.append(title, meta); card.append(thumb, copy);
         card.addEventListener("click", () => {
-          frameSlot.innerHTML = "";
-          frameSlot.style.backgroundImage = `url("https://i.ytimg.com/vi/${video.id}/hqdefault.jpg")`;
-          frameSlot.style.backgroundSize = "cover";
-          frameSlot.style.backgroundPosition = "center";
-          const frame = document.createElement("iframe");
-          frame.src = `https://www.youtube-nocookie.com/embed/${video.id}?rel=0&autoplay=1&playsinline=1`;
-          frame.title = video.title;
-          frame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
-          frame.allowFullscreen = true;
-          frame.loading = "eager";
-          frame.referrerPolicy = "strict-origin-when-cross-origin";
-          frameSlot.append(frame);
-          frameSlot.hidden = false;
-          list.querySelectorAll(".video-card").forEach((item) => {
-            item.classList.toggle("active", item === card);
-          });
+          frameSlot.innerHTML = ""; frameSlot.style.backgroundImage = `url("https://i.ytimg.com/vi/${video.id}/hqdefault.jpg")`; frameSlot.style.backgroundSize = "cover"; frameSlot.style.backgroundPosition = "center";
+          const frame = document.createElement("iframe"); frame.src = `https://www.youtube-nocookie.com/embed/${video.id}?rel=0&autoplay=1&playsinline=1`; frame.title = video.title;
+          frame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"; frame.allowFullscreen = true; frame.loading = "eager"; frame.referrerPolicy = "strict-origin-when-cross-origin";
+          frameSlot.append(frame); frameSlot.hidden = false;
+          list.querySelectorAll(".video-card").forEach((item) => { item.classList.toggle("active", item === card); });
           frameSlot.scrollIntoView({ behavior: "smooth", block: "center" });
         });
         list.append(card);
       });
-
       bubble.append(frameSlot, list);
     } else {
-      intro.textContent = data.reason === "unavailable"
-        ? "Video search is temporarily unavailable. You can search YouTube directly:"
-        : `I couldn't find video lessons for ${state.topic} right now. Try different words or search YouTube directly:`;
-      const link = document.createElement("a");
-      link.className = "panel-text-link";
-      link.href = data.searchUrl || `https://www.youtube.com/results?search_query=${encodeURIComponent(`${state.topic} ${state.level || ""} lesson`)}`;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.textContent = "Search on YouTube ↗";
-      bubble.append(link);
+      intro.textContent = data.reason === "unavailable" ? "Video search is temporarily unavailable. You can search YouTube directly:" : `I couldn't find video lessons for ${state.topic} right now. Try different words or search YouTube directly:`;
+      const link = document.createElement("a"); link.className = "panel-text-link"; link.href = data.searchUrl || `https://www.youtube.com/results?search_query=${encodeURIComponent(`${state.topic} ${state.level || ""} lesson`)}`; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = "Search on YouTube ↗"; bubble.append(link);
     }
-
-    row.append(bubble);
-    chatLog.append(row);
-    chatLog.scrollTop = chatLog.scrollHeight;
+    row.append(bubble); chatLog.append(row); chatLog.scrollTop = chatLog.scrollHeight;
   };
 
   findVideos.addEventListener("click", async () => {
-    if (state.busy) return;
-    state.busy = true;
-    findVideos.disabled = true;
-    anotherHint.disabled = true;
-    sendAnswer.disabled = true;
-    voiceInput.disabled = true;
+    if (state.busy) return; state.busy = true; findVideos.disabled = true; anotherHint.disabled = true; sendAnswer.disabled = true; voiceInput.disabled = true;
     chatStatus.innerHTML = '<span class="typing-indicator"><i></i><i></i><i></i><span>Finding videos</span></span>';
-
     try {
-      const params = new URLSearchParams({
-        subject: state.subject,
-        level: state.level || "",
-        topic: state.topic
-      });
-      const response = await fetch(`/video-search?${params}`);
-      if (!response.ok) throw new Error("Video search failed. Please try again.");
+      const params = new URLSearchParams({ subject: state.subject, level: state.level || "", topic: state.topic });
+      const response = await fetch(`/video-search?${params}`); if (!response.ok) throw new Error("Video search failed. Please try again.");
       addVideoResults(await response.json());
-    } catch (error) {
-      addMessage("error", `Could not find videos: ${error.message}`);
-    } finally {
-      state.busy = false;
-      findVideos.disabled = false;
-      anotherHint.disabled = state.hintCount >= 4;
-      sendAnswer.disabled = false;
-      voiceInput.disabled = false;
-      chatStatus.textContent = "";
-    }
+    } catch (error) { addMessage("error", `Could not find videos: ${error.message}`); } 
+    finally { state.busy = false; findVideos.disabled = false; anotherHint.disabled = state.hintCount >= 4; sendAnswer.disabled = false; voiceInput.disabled = false; chatStatus.textContent = ""; }
   });
 
   $("#answer-form").addEventListener("submit", (e) => { e.preventDefault(); sendChat(answerInput.value, "chat"); });
-  initVoiceInput({
-    button: voiceInput,
-    input: answerInput,
-    status: chatStatus,
-    canStart: () => !state.busy,
-    onLockChange: (locked) => {
-      sendAnswer.disabled = locked || state.busy;
-    }
-  });
+  initVoiceInput({ button: voiceInput, input: answerInput, status: chatStatus, canStart: () => !state.busy, onLockChange: (locked) => { sendAnswer.disabled = locked || state.busy; } });
+  
   const suggestions = $("#chat-suggestions");
   if (suggestions) {
     suggestions.addEventListener("click", (event) => {
-      const button = event.target.closest("[data-prompt]");
-      if (!button || state.busy) return;
-      answerInput.value = button.dataset.prompt;
-      answerInput.focus();
+      const button = event.target.closest("[data-prompt]"); if (!button || state.busy) return;
+      answerInput.value = button.dataset.prompt; answerInput.focus();
     });
   }
-  if ($("#check-attempt")) $("#check-attempt").addEventListener("click", async () => {
-    window.location.assign("/review");
-  });
+  if ($("#check-attempt")) $("#check-attempt").addEventListener("click", async () => { window.location.assign("/review"); });
   anotherHint.addEventListener("click", async () => { 
     if (state.hintCount >= 4) return;
     const lastAiMessage = state.history.filter(m => m.role === 'assistant').slice(-1)[0]?.content || state.steps[state.activeStep];
@@ -1008,145 +718,74 @@ async function initTutor() {
 async function sendChat(message, mode, showUser = true) {
   if (!message || !message.trim() || state.busy) return; 
   if (showUser) addMessage("user", message); 
-  state.busy = true; 
-  $("#send-answer").disabled = true; $("#voice-input").disabled = true; $("#another-hint").disabled = true;
-  if ($("#find-videos")) $("#find-videos").disabled = true;
-  $("#chat-status").innerHTML = '<span class="typing-indicator"><i></i><i></i><i></i><span>Thinking</span></span>';
-  $("#answer-input").value = "";
-  
+  state.busy = true; $("#send-answer").disabled = true; $("#voice-input").disabled = true; $("#another-hint").disabled = true; if ($("#find-videos")) $("#find-videos").disabled = true;
+  $("#chat-status").innerHTML = '<span class="typing-indicator"><i></i><i></i><i></i><span>Thinking</span></span>'; $("#answer-input").value = "";
   try { 
     const activeStepContext = state.steps[state.activeStep] || state.topic;
     const res = await requestTutor({ mode, message: `[Current Lesson Step: ${activeStepContext}]\n\nStudent says: ${message}`, history: state.history }); 
     if (!res.reply) throw new Error("Empty response");
-    addMessage("tutor", res.reply, res.sources); 
-    state.history.push({ role: "user", content: message }, { role: "assistant", content: res.reply }); 
-    saveState(); 
-    return res;
-  } catch (e) { 
-    addMessage("error", "Error: " + e.message); 
-    return false; 
-  } finally { 
-    state.busy = false; 
-    $("#send-answer").disabled = false; $("#voice-input").disabled = false;
-    $("#chat-status").textContent = ""; 
+    addMessage("tutor", res.reply, res.sources); state.history.push({ role: "user", content: message }, { role: "assistant", content: res.reply }); saveState(); return res;
+  } catch (e) { addMessage("error", "Error: " + e.message); return false; } 
+  finally { 
+    state.busy = false; $("#send-answer").disabled = false; $("#voice-input").disabled = false; $("#chat-status").textContent = ""; 
     if ($("#another-hint")) $("#another-hint").disabled = state.hintCount >= 4;
     if ($("#find-videos")) $("#find-videos").disabled = false;
   }
 }
 
 async function initReview() {
-  if (!state.topic || !state.steps.length) {
-    window.location.assign("/");
-    return;
-  }
+  if (!state.topic || !state.steps.length) { window.location.assign("/"); return; }
 
-  const form = $("#review-form");
-  const answer = $("#review-answer");
-  const submit = $("#submit-review");
-  const voice = $("#review-voice");
-  const back = $("#back-to-roadmap");
-  const status = $("#review-status");
-  const log = $("#review-log");
+  const form = $("#review-form"), answer = $("#review-answer"), submit = $("#submit-review"), voice = $("#review-voice"), back = $("#back-to-roadmap"), status = $("#review-status"), log = $("#review-log");
   const step = state.steps[state.activeStep];
-
   $("#review-course-context").textContent = `${getSubjectLabel(state.subject)} · ${state.level || "Class level not set"} · ${state.topic}`;
 
   const addReviewMessage = (role, text) => {
-    const row = document.createElement("div");
-    row.className = `message ${role}`;
-    const bubble = document.createElement("div");
-    bubble.className = "chat-bubble";
-    renderMarkdown(bubble, text);
-    row.append(bubble);
-    if (role === "tutor") row.append(createSpeakButton(bubble));
-    log.append(row);
-    log.scrollTop = log.scrollHeight;
-    return row;
+    const row = document.createElement("div"); row.className = `message ${role}`;
+    const bubble = document.createElement("div"); bubble.className = "chat-bubble"; renderMarkdown(bubble, text);
+    row.append(bubble); if (role === "tutor") row.append(createSpeakButton(bubble));
+    log.append(row); log.scrollTop = log.scrollHeight; return row;
   };
 
   const addContinueButton = (row) => {
-    const continueButton = document.createElement("button");
-    continueButton.type = "button";
-    continueButton.className = "btn btn-primary review-continue";
-    continueButton.textContent = "Continue to Step Drill";
-    continueButton.addEventListener("click", () => window.location.assign("/roadmap"));
-    row.append(continueButton);
+    const continueButton = document.createElement("button"); continueButton.type = "button"; continueButton.className = "btn btn-primary review-continue"; continueButton.textContent = "Continue to Step Drill";
+    continueButton.addEventListener("click", () => window.location.assign("/roadmap")); row.append(continueButton);
   };
 
-  const setBusy = (busy) => {
-    submit.disabled = busy;
-    voice.disabled = busy;
-    answer.disabled = busy;
-  };
+  const setBusy = (busy) => { submit.disabled = busy; voice.disabled = busy; answer.disabled = busy; };
 
-  addReviewMessage(
-    "tutor",
-    `**Submit step ${state.activeStep + 1}: ${step}**\n\nExplain the concept in your own words or paste your completed attempt. I'll check it before you move on.`
-  );
+  addReviewMessage("tutor", `**Submit step ${state.activeStep + 1}: ${step}**\n\nExplain the concept in your own words or paste your completed attempt. I'll check it before you move on.`);
 
   const alreadyPassed = Array.isArray(state.reviewPassed) && state.reviewPassed[state.activeStep];
   if (alreadyPassed) {
     const passedRow = addReviewMessage("tutor", "This step's compulsory review has already passed.");
-    addContinueButton(passedRow);
-    setBusy(true);
+    addContinueButton(passedRow); setBusy(true);
   }
 
-  const autoGrow = () => {
-    answer.style.height = "auto";
-    answer.style.height = `${Math.min(answer.scrollHeight, 140)}px`;
-  };
+  const autoGrow = () => { answer.style.height = "auto"; answer.style.height = `${Math.min(answer.scrollHeight, 140)}px`; };
   answer.addEventListener("input", autoGrow);
   answer.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault();
-      if (!submit.disabled) form.requestSubmit();
-    }
+    if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (!submit.disabled) form.requestSubmit(); }
   });
 
-  initVoiceInput({
-    button: voice,
-    input: answer,
-    status,
-    canStart: () => !submit.disabled,
-    onLockChange: (locked) => {
-      submit.disabled = locked || Boolean(state.reviewPassed?.[state.activeStep]);
-    }
-  });
-
+  initVoiceInput({ button: voice, input: answer, status, canStart: () => !submit.disabled, onLockChange: (locked) => { submit.disabled = locked || Boolean(state.reviewPassed?.[state.activeStep]); } });
   back.addEventListener("click", () => window.location.assign("/roadmap"));
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const attempt = answer.value.trim();
-    if (!attempt) {
-      status.textContent = "Please write an explanation or completed attempt first.";
-      answer.focus();
-      return;
-    }
+    if (!attempt) { status.textContent = "Please write an explanation or completed attempt first."; answer.focus(); return; }
 
-    addReviewMessage("user", attempt);
-    answer.value = "";
-    autoGrow();
-    setBusy(true);
+    addReviewMessage("user", attempt); answer.value = ""; autoGrow(); setBusy(true);
     status.textContent = "The tutor is reviewing your work...";
 
     try {
-      const result = await requestTutor({
-        mode: "review_attempt",
-        message: `[Current Lesson Step: ${step}]\n\nStudent submission: ${attempt}`,
-        history: state.history
-      });
-
-      if (typeof result.passed !== "boolean") {
-        throw new Error("The tutor returned an invalid review.");
-      }
+      const result = await requestTutor({ mode: "review_attempt", message: `[Current Lesson Step: ${step}]\n\nStudent submission: ${attempt}`, history: state.history });
+      if (typeof result.passed !== "boolean") throw new Error("The tutor returned an invalid review.");
 
       if (!Array.isArray(state.reviewPassed)) state.reviewPassed = [];
       state.reviewPassed[state.activeStep] = result.passed;
-      state.history.push(
-        { role: "user", content: `Compulsory review submission for "${step}": ${attempt}` },
-        { role: "assistant", content: result.reply }
-      );
+      state.history.push({ role: "user", content: `Compulsory review submission for "${step}": ${attempt}` }, { role: "assistant", content: result.reply });
       saveState();
 
       if (result.passed) {
@@ -1155,216 +794,94 @@ async function initReview() {
       } else {
         addReviewMessage("tutor", `**Not passed yet.** ${result.reply}\n\nCorrect your submission and try again.`);
       }
-    } catch (error) {
-      addReviewMessage("error", `Review could not be completed: ${error.message}`);
-    } finally {
-      status.textContent = "";
-      const passed = Boolean(state.reviewPassed?.[state.activeStep]);
-      setBusy(passed);
-      if (!passed) answer.focus();
-    }
+    } catch (error) { addReviewMessage("error", `Review could not be completed: ${error.message}`); } 
+    finally { status.textContent = ""; const passed = Boolean(state.reviewPassed?.[state.activeStep]); setBusy(passed); if (!passed) answer.focus(); }
   });
 }
 
 function initVideos() {
-  const form = $("#video-search-form");
-  const subjectSelect = $("#video-subject");
-  const levelSelect = $("#video-level");
-  const topicInput = $("#video-topic");
-  const status = $("#video-status");
-  const searchLink = $("#video-search-link");
-  const results = $("#video-results");
-  const playerPanel = $("#video-player-panel");
-  const player = $("#video-player");
-  const playerTitle = $("#video-player-title");
-  const playerLink = $("#video-player-link");
+  const form = $("#video-search-form"), subjectSelect = $("#video-subject"), levelSelect = $("#video-level"), topicInput = $("#video-topic"), status = $("#video-status"), searchLink = $("#video-search-link"), results = $("#video-results"), playerPanel = $("#video-player-panel"), player = $("#video-player"), playerTitle = $("#video-player-title"), playerLink = $("#video-player-link");
 
   const savedSubject = localStorage.getItem(SUBJECT_PREFERENCE_KEY);
-  if (savedSubject && [...subjectSelect.options].some((option) => option.value === savedSubject)) {
-    subjectSelect.value = savedSubject;
-  } else if (state.subject && [...subjectSelect.options].some((option) => option.value === state.subject)) {
-    subjectSelect.value = state.subject;
-  }
+  if (savedSubject && [...subjectSelect.options].some((option) => option.value === savedSubject)) subjectSelect.value = savedSubject;
+  else if (state.subject && [...subjectSelect.options].some((option) => option.value === state.subject)) subjectSelect.value = state.subject;
+  
   levelSelect.value = state.level || "JSS1";
   if (state.topic) topicInput.value = state.topic;
 
-  subjectSelect.addEventListener("change", () => {
-    localStorage.setItem(SUBJECT_PREFERENCE_KEY, subjectSelect.value);
-  });
+  subjectSelect.addEventListener("change", () => { localStorage.setItem(SUBJECT_PREFERENCE_KEY, subjectSelect.value); });
 
   let playerFrame = null;
-
   const playVideo = (video) => {
-    player.style.backgroundImage = `url("https://i.ytimg.com/vi/${video.id}/hqdefault.jpg")`;
-    player.style.backgroundSize = "cover";
-    player.style.backgroundPosition = "center";
+    player.style.backgroundImage = `url("https://i.ytimg.com/vi/${video.id}/hqdefault.jpg")`; player.style.backgroundSize = "cover"; player.style.backgroundPosition = "center";
     if (!playerFrame || !playerFrame.isConnected) {
-      playerFrame = document.createElement("iframe");
-      playerFrame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
-      playerFrame.allowFullscreen = true;
-      playerFrame.loading = "eager";
-      playerFrame.referrerPolicy = "strict-origin-when-cross-origin";
-      player.append(playerFrame);
+      playerFrame = document.createElement("iframe"); playerFrame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"; playerFrame.allowFullscreen = true; playerFrame.loading = "eager"; playerFrame.referrerPolicy = "strict-origin-when-cross-origin"; player.append(playerFrame);
     }
-    playerFrame.title = video.title;
-    playerFrame.src = `https://www.youtube-nocookie.com/embed/${video.id}?rel=0&autoplay=1&playsinline=1`;
-    playerPanel.hidden = false;
-    playerTitle.textContent = video.title;
-    playerLink.href = video.url;
-    results.querySelectorAll(".video-card").forEach((card) => {
-      card.classList.toggle("active", card.dataset.videoId === video.id);
-    });
+    playerFrame.title = video.title; playerFrame.src = `https://www.youtube-nocookie.com/embed/${video.id}?rel=0&autoplay=1&playsinline=1`;
+    playerPanel.hidden = false; playerTitle.textContent = video.title; playerLink.href = video.url;
+    results.querySelectorAll(".video-card").forEach((card) => { card.classList.toggle("active", card.dataset.videoId === video.id); });
     playerPanel.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const renderSearchSuggestions = (suggestions) => {
     if (!Array.isArray(suggestions)) return;
     suggestions.forEach((suggestion) => {
-      const card = document.createElement("a");
-      card.className = "video-card video-card-link";
-      card.href = suggestion.url;
-      card.target = "_blank";
-      card.rel = "noopener noreferrer";
-
-      const icon = document.createElement("span");
-      icon.className = "video-search-card-icon";
-      icon.setAttribute("aria-hidden", "true");
-      icon.textContent = "▶";
-
-      const copy = document.createElement("span");
-      copy.className = "video-card-copy";
-      const title = document.createElement("strong");
-      title.textContent = suggestion.label;
-      const meta = document.createElement("small");
-      meta.textContent = "Search on YouTube";
-      copy.append(title, meta);
-
-      card.append(icon, copy);
-      results.append(card);
+      const card = document.createElement("a"); card.className = "video-card video-card-link"; card.href = suggestion.url; card.target = "_blank"; card.rel = "noopener noreferrer";
+      const icon = document.createElement("span"); icon.className = "video-search-card-icon"; icon.setAttribute("aria-hidden", "true"); icon.textContent = "▶";
+      const copy = document.createElement("span"); copy.className = "video-card-copy"; const title = document.createElement("strong"); title.textContent = suggestion.label; const meta = document.createElement("small"); meta.textContent = "Search on YouTube";
+      copy.append(title, meta); card.append(icon, copy); results.append(card);
     });
   };
 
   const renderVideos = (data) => {
     results.innerHTML = "";
-    if (data.searchUrl) {
-      searchLink.href = data.searchUrl;
-      searchLink.hidden = false;
-    }
-
+    if (data.searchUrl) { searchLink.href = data.searchUrl; searchLink.hidden = false; }
     if (!Array.isArray(data.videos) || data.videos.length === 0) {
-      status.textContent = data.reason === "unavailable"
-        ? "Video search is temporarily unavailable. Use one of these YouTube searches instead:"
-        : `No videos were found for "${data.query}". Try different words, or use one of these YouTube searches:`;
-      renderSearchSuggestions(data.suggestions);
-      return;
+      status.textContent = data.reason === "unavailable" ? "Video search is temporarily unavailable. Use one of these YouTube searches instead:" : `No videos were found for "${data.query}". Try different words, or use one of these YouTube searches:`;
+      renderSearchSuggestions(data.suggestions); return;
     }
-
     status.textContent = `Found ${data.videos.length} video${data.videos.length === 1 ? "" : "s"} for "${data.query}".`;
     const subjectLabel = getSubjectLabel(subjectSelect.value);
-
     data.videos.forEach((video) => {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "video-card";
-      card.dataset.videoId = video.id;
-
-      const thumb = document.createElement("img");
-      thumb.src = `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`;
-      thumb.alt = "";
-      thumb.loading = "lazy";
-
-      const copy = document.createElement("span");
-      copy.className = "video-card-copy";
-      const title = document.createElement("strong");
-      title.textContent = video.title;
-      const meta = document.createElement("small");
-      meta.textContent = `${subjectLabel} · ${levelSelect.value}`;
-      copy.append(title, meta);
-
-      card.append(thumb, copy);
-      card.addEventListener("click", () => playVideo(video));
-      results.append(card);
+      const card = document.createElement("button"); card.type = "button"; card.className = "video-card"; card.dataset.videoId = video.id;
+      const thumb = document.createElement("img"); thumb.src = `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`; thumb.alt = ""; thumb.loading = "lazy";
+      const copy = document.createElement("span"); copy.className = "video-card-copy"; const title = document.createElement("strong"); title.textContent = video.title; const meta = document.createElement("small"); meta.textContent = `${subjectLabel} · ${levelSelect.value}`;
+      copy.append(title, meta); card.append(thumb, copy); card.addEventListener("click", () => playVideo(video)); results.append(card);
     });
-
     playVideo(data.videos[0]);
   };
 
   form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const topic = topicInput.value.trim();
-    if (!topic) {
-      status.textContent = "Enter a topic to search for videos.";
-      topicInput.focus();
-      return;
-    }
-
+    event.preventDefault(); const topic = topicInput.value.trim();
+    if (!topic) { status.textContent = "Enter a topic to search for videos."; topicInput.focus(); return; }
     localStorage.setItem(SUBJECT_PREFERENCE_KEY, subjectSelect.value);
-    const button = $("#video-search-btn");
-    button.disabled = true;
-    status.textContent = "Searching YouTube for video lessons...";
-    results.innerHTML = "";
-    playerPanel.hidden = true;
-    player.innerHTML = "";
-    searchLink.hidden = true;
-
+    const button = $("#video-search-btn"); button.disabled = true; status.textContent = "Searching YouTube for video lessons..."; results.innerHTML = ""; playerPanel.hidden = true; player.innerHTML = ""; searchLink.hidden = true;
     try {
-      const params = new URLSearchParams({
-        subject: subjectSelect.value,
-        level: levelSelect.value,
-        topic
-      });
-      const response = await fetch(`/video-search?${params}`);
-      if (!response.ok) throw new Error("Video search failed. Please try again.");
+      const params = new URLSearchParams({ subject: subjectSelect.value, level: levelSelect.value, topic });
+      const response = await fetch(`/video-search?${params}`); if (!response.ok) throw new Error("Video search failed. Please try again.");
       renderVideos(await response.json());
-    } catch (error) {
-      status.textContent = error.message || "Video search failed. Please try again.";
-    } finally {
-      button.disabled = false;
-    }
+    } catch (error) { status.textContent = error.message || "Video search failed. Please try again."; } 
+    finally { button.disabled = false; }
   });
 }
 
 function initMobileNav() {
-  const sidebar = $(".sidebar");
-  const toggle = $("#mobile-nav-toggle");
+  const sidebar = $(".sidebar"), toggle = $("#mobile-nav-toggle");
   if (!sidebar || !toggle) return;
-
-  const setOpen = (open) => {
-    sidebar.classList.toggle("is-open", open);
-    document.body.classList.toggle("nav-open", open);
-    toggle.setAttribute("aria-expanded", String(open));
-    toggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
-  };
-
-  toggle.addEventListener("click", () => {
-    setOpen(toggle.getAttribute("aria-expanded") !== "true");
-  });
-  sidebar.querySelectorAll(".nav-item").forEach((link) => {
-    link.addEventListener("click", () => setOpen(false));
-  });
-  document.addEventListener("click", (event) => {
-    if (!sidebar.contains(event.target)) setOpen(false);
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && toggle.getAttribute("aria-expanded") === "true") {
-      setOpen(false);
-      toggle.focus();
-    }
-  });
-  window.addEventListener("resize", () => {
-    if (window.innerWidth > 900) setOpen(false);
-  });
+  const setOpen = (open) => { sidebar.classList.toggle("is-open", open); document.body.classList.toggle("nav-open", open); toggle.setAttribute("aria-expanded", String(open)); toggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation"); };
+  toggle.addEventListener("click", () => { setOpen(toggle.getAttribute("aria-expanded") !== "true"); });
+  sidebar.querySelectorAll(".nav-item").forEach((link) => { link.addEventListener("click", () => setOpen(false)); });
+  document.addEventListener("click", (event) => { if (!sidebar.contains(event.target)) setOpen(false); });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && toggle.getAttribute("aria-expanded") === "true") { setOpen(false); toggle.focus(); } });
+  window.addEventListener("resize", () => { if (window.innerWidth > 900) setOpen(false); });
 }
 
-// --- THEME LOGIC ---
 function initTheme() {
   const themeToggle = document.getElementById('theme-toggle');
   if (!themeToggle) return;
-
   themeToggle.addEventListener('click', () => {
     const currentTheme = document.documentElement.getAttribute('data-theme');
     const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
-    
     document.documentElement.setAttribute('data-theme', newTheme);
     localStorage.setItem('theme', newTheme);
   });

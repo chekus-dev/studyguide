@@ -687,3 +687,31 @@ img, svg, video, canvas { max-width: 100%; }
 @keyframes modal-in { from { opacity: 0; transform: translateY(16px); } }
 
 #roadmap-empty .page-subtitle { margin: 12px auto 28px; }
+
+/* ---------- CINEMATIC VIDEO PAGE ---------- */
+body:has(.video-page) {
+  color-scheme: dark;
+  --bg: #07070d; --surface: #12121c; --surface-soft: #1c1c2a; --surface-sunken: #1c1c2a;
+  --ink: #f8fafc; --ink-soft: #d4d4d8; --muted: #9ca3af; --faint: #6b7280;
+  --line: #242436; --line-strong: #34344a;
+  --primary: #818cf8; --primary-soft: rgba(129, 140, 248, 0.18);
+  background: radial-gradient(ellipse at 60% -10%, #26215c 0%, var(--bg) 55%) fixed var(--bg);
+}
+.video-page .theme-toggle { display: none; }
+.video-page .video-search-panel { background: rgba(18, 18, 28, 0.75); backdrop-filter: blur(12px); }
+
+.video-page .video-player-panel { padding: 16px; box-shadow: 0 30px 80px -20px rgba(99, 102, 241, 0.45); }
+.video-page .video-player-copy { margin: 20px 8px 4px; }
+
+.video-page .video-card { position: relative; border-color: transparent; transition: transform 0.35s, box-shadow 0.35s; }
+.video-page .video-card:hover { transform: translateY(-8px); box-shadow: 0 20px 40px -12px rgba(99, 102, 241, 0.55); }
+.video-page .video-card img { transition: transform 0.5s, filter 0.5s; filter: brightness(0.85); }
+.video-page .video-card:hover img { opacity: 1; filter: brightness(1.05); transform: scale(1.08); }
+.video-page .video-card-copy { position: relative; z-index: 1; flex: 1; background: var(--surface); }
+.video-page .video-card:not(.video-card-link)::after {
+  content: "▶"; position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 16/9;
+  display: grid; place-items: center; color: #fff; font-size: 36px;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.8); opacity: 0; transition: opacity 0.3s;
+}
+.video-page .video-card:hover::after { opacity: 1; }
+.video-page .video-card.active { border-color: var(--primary); box-shadow: 0 0 24px rgba(129, 140, 248, 0.6); }

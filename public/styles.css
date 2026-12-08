@@ -715,3 +715,23 @@ body:has(.video-page) {
 }
 .video-page .video-card:hover::after { opacity: 1; }
 .video-page .video-card.active { border-color: var(--primary); box-shadow: 0 0 24px rgba(129, 140, 248, 0.6); }
+
+/* ---------- REVIEW PAGE ---------- */
+body[data-page="review"] { --primary: #0d9488; --primary-hover: #0f766e; --primary-soft: rgba(13, 148, 136, 0.14); }
+
+[data-page="review"] .chat-header { background: linear-gradient(135deg, #0f766e, #134e4a); border: 0; }
+[data-page="review"] .chat-header h2,
+[data-page="review"] .chat-assistant-label,
+[data-page="review"] .chat-header-status { color: #fff; }
+[data-page="review"] .chat-avatar { border-radius: var(--radius-md); border-color: #5eead4; background: rgba(255,255,255,0.15); color: #fff; }
+
+[data-page="review"] .chat-log { background: repeating-linear-gradient(var(--bg) 0 31px, var(--line) 31px 32px); background-attachment: local; }
+[data-page="review"] .message { max-width: 100%; align-self: stretch; }
+[data-page="review"] .message .chat-bubble { border: 1px solid var(--line); border-left: 5px solid var(--primary); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink-soft); box-shadow: var(--shadow-2); }
+[data-page="review"] .message.user .chat-bubble { border-left-color: var(--accent-gold); }
+[data-page="review"] .message .chat-bubble::before { content: "FEEDBACK"; display: block; margin-bottom: 8px; color: var(--primary); font-size: 11px; font-weight: 800; letter-spacing: 0.1em; }
+[data-page="review"] .message.user .chat-bubble::before { content: "YOUR SUBMISSION"; color: var(--accent-gold); }
+[data-page="review"] .message.user .chat-bubble * { color: var(--ink-soft) !important; }
+
+[data-page="review"] .chat-form { border-radius: var(--radius-md); border-style: dashed; }
+[data-page="review"] .btn-send { border-radius: var(--radius-sm); box-shadow: none; }

@@ -895,3 +895,29 @@ if (page === "roadmap") initRoadmap();
 if (page === "tutor") initTutor();
 if (page === "review") initReview();
 if (page === "videos") initVideos();
+if (page === "tutor") {
+  const tutorInput = document.getElementById("answer-input");
+  const tutorForm = document.getElementById("answer-form");
+
+  const growTutorInput = () => {
+    tutorInput.style.height = "auto";
+    tutorInput.style.height = `${Math.min(tutorInput.scrollHeight, 160)}px`;
+  };
+
+  // Enter sends, Shift+Enter makes a new line
+  tutorInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      if (!state.busy && tutorInput.value.trim()) tutorForm.requestSubmit();
+    }
+  });
+
+  // Grow while typing
+  tutorInput.addEventListener("input", growTutorInput);
+
+  // Shrink after sending
+  tutorForm.addEventListener("submit", () => setTimeout(growTutorInput, 0));
+
+  // Grow when a suggestion chip fills the box
+  document.getElementById("chat-suggestions")?.addEventListener("click", () => setTimeout(growTutorInput, 0));
+}

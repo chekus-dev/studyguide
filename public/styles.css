@@ -828,12 +828,6 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
   to   { transform: translateX(300%); }
 }
 
-/* Timeline line between steps: always flowing */
-.step-item:not(:last-child)::after {
-  background: linear-gradient(180deg, var(--line-strong) 0%, var(--primary) 50%, var(--line-strong) 100%) !important;
-  background-size: 100% 300% !important;
-  animation: lineDown 2s linear infinite !important;
-}
 @keyframes lineDown {
   from { background-position: 0 0; }
   to   { background-position: 0 -300%; }
@@ -873,4 +867,394 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
 @keyframes dashDown {
   from { background-position: 0 0; }
   to   { background-position: 0 16px; }
+}
+
+/* Timeline connector: one solid line from circle to circle, with a glow flowing down it */
+.step-item:not(:last-child)::after {
+  top: 68px !important;
+  bottom: -40px !important;   /* reaches the next circle */
+  left: 49px !important;
+  width: 2px !important;
+  z-index: 0;
+  background-color: var(--line-strong) !important;
+  background-image: linear-gradient(180deg, transparent, var(--primary), transparent) !important;
+  background-repeat: no-repeat !important;
+  background-size: 100% 40px !important;
+  background-position: 0 -40px;
+  animation: lineFlow 1.6s linear infinite !important;
+}
+@keyframes lineFlow {
+  from { background-position: 0 -40px; }
+  to   { background-position: 0 140px; }
+}
+
+/* ===== HELP PAGE: EASY ON THE EYES ===== */
+.help-page { max-width: 1100px; }
+
+.help-heading { margin-bottom: 36px; }
+.help-heading p { max-width: 62ch; font-size: 16px; line-height: 1.75; color: var(--muted); }
+
+/* Shared soft card look */
+.help-quickstart,
+.help-tool-card,
+.help-tip {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+}
+
+/* Quick start */
+.help-quickstart {
+  padding: clamp(24px, 4vw, 40px);
+  background: linear-gradient(135deg, var(--primary-soft), var(--surface) 65%);
+}
+.help-steps { gap: 28px; }
+.help-steps li {
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.help-step-number {
+  width: 42px; height: 42px;
+  border: 0;
+  background: var(--primary-soft);
+  color: var(--primary);
+  box-shadow: 0 0 0 4px var(--surface), 0 0 0 5px var(--primary-soft);
+}
+.help-steps h3 { font-size: 17px; letter-spacing: -0.01em; color: var(--ink); }
+.help-steps p,
+.help-tool-card p,
+.help-tip li { font-size: 15.5px; line-height: 1.75; color: var(--muted); }
+
+/* Tool cards */
+.help-tools { gap: 24px; }
+.help-tool-card {
+  padding: 28px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.help-tool-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--primary);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+}
+.help-tool-icon {
+  width: 54px; height: 54px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--primary-soft);
+}
+.help-tool-purple { background: rgba(168, 85, 247, 0.14); }
+.help-tool-blue   { background: rgba(59, 130, 246, 0.14); }
+.help-tool-green  { background: rgba(34, 197, 94, 0.14); }
+.help-tool-card h2,
+.help-tip h2 { font-size: 20px; letter-spacing: -0.01em; color: var(--ink); }
+
+/* Tips */
+.help-tip {
+  padding: 28px 32px;
+  border-left: 4px solid var(--primary);
+}
+.help-tip ul { gap: 14px; padding-left: 22px; }
+.help-tip li::marker { color: var(--primary); }
+
+/* Tablet */
+@media (max-width: 900px) {
+  .help-steps, .help-tools { grid-template-columns: 1fr; }
+  .help-steps { gap: 16px; }
+}
+
+/* Phone */
+@media (max-width: 600px) {
+  .help-tool-card, .help-tip { padding: 22px; }
+  .help-steps li { padding: 16px; }
+}
+
+/* Help icon in the heading */
+.help-heading {
+  position: relative;
+  min-height: 64px;
+  padding-left: 84px;
+}
+.help-heading::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234f46e5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M9.6 9a2.5 2.5 0 1 1 4.5 1.5c-1.1 1.2-2.1 1.5-2.1 3'/%3E%3Cpath d='M12 17.5h.01'/%3E%3C/svg%3E")
+    center / 34px no-repeat,
+    var(--primary-soft);
+  box-shadow: 0 0 0 5px var(--surface), 0 8px 20px rgba(79, 70, 229, 0.25);
+}
+
+@media (max-width: 600px) {
+  .help-heading { padding-left: 0; padding-top: 80px; }
+}
+
+
+/* ===== DASHBOARD: EASY ON THE EYES ===== */
+.home-dashboard { max-width: 1240px; }
+
+/* Shared soft card look */
+.stat-card,
+.dashboard-panel,
+.saved-course-item,
+.new-lesson-prompt {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+}
+
+/* Top bar */
+.dashboard-topbar { margin-bottom: 36px; }
+.dashboard-search {
+  border-color: var(--line);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+}
+.profile-avatar {
+  background: linear-gradient(135deg, var(--primary), #a78bfa);
+  box-shadow: 0 0 0 4px var(--primary-soft);
+}
+
+/* Welcome */
+.dashboard-welcome { margin-bottom: 28px; }
+.dashboard-welcome h1 { letter-spacing: -0.02em; }
+.dashboard-welcome > p:last-child { max-width: 60ch; line-height: 1.7; }
+
+/* Stat cards */
+.dashboard-stats { gap: 18px; margin-bottom: 28px; }
+.stat-card { padding: 22px; }
+.stat-card:hover { box-shadow: 0 10px 26px rgba(0, 0, 0, 0.14); }
+.stat-icon, .action-icon { width: 48px; height: 48px; border-radius: 14px; }
+.stat-blue   { background: rgba(59, 130, 246, 0.14); }
+.stat-green  { background: rgba(34, 197, 94, 0.14); }
+.stat-orange { background: rgba(249, 115, 22, 0.14); }
+.stat-purple { background: rgba(168, 85, 247, 0.14); color: #a855f7; }
+.stat-yellow { background: rgba(234, 179, 8, 0.16); color: #ca8a04; }
+[data-theme="dark"] .stat-purple { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; }
+[data-theme="dark"] .stat-yellow { background: rgba(234, 179, 8, 0.18); color: #fde68a; }
+.stat-card strong { font-size: 26px; }
+
+/* Panels */
+.dashboard-grid { gap: 24px; margin-bottom: 28px; }
+.dashboard-panel { padding: 28px; }
+.panel-heading {
+  margin-bottom: 22px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.panel-heading p { line-height: 1.6; }
+
+/* Current lesson */
+.active-course-card {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--primary);
+  border-radius: 18px;
+  background: linear-gradient(135deg, var(--primary-soft), var(--surface) 70%);
+}
+.course-cover-icon, .empty-course-icon {
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--primary), #a78bfa);
+}
+.course-percent { background: var(--surface); border: 1px solid var(--line); }
+
+/* Softer progress bars */
+.progress-track, .roadmap-progress-track,
+.saved-course-progress, .dashboard-progress-track { height: 10px; }
+.progress-fill, .saved-course-progress span, .dashboard-progress-track span {
+  background: linear-gradient(90deg, var(--primary), #a78bfa);
+}
+
+/* Empty states */
+.empty-course-card, .dashboard-empty-state, .course-library-empty {
+  border: 2px dashed var(--line-strong);
+  border-radius: 18px;
+  background: var(--bg);
+  line-height: 1.7;
+}
+
+/* New lesson prompt */
+.new-lesson-prompt { padding: 18px 20px; }
+.new-lesson-prompt:hover {
+  border-color: var(--primary);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.14);
+}
+.prompt-plus { border-radius: 14px; }
+
+/* Quick actions */
+.study-action { padding: 14px 16px; border-radius: 14px; }
+.study-action:hover { background: var(--primary-soft); }
+
+/* Progress rows */
+.dashboard-progress-list { gap: 14px; }
+.dashboard-progress-row {
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: var(--bg);
+}
+
+/* Lesson builder */
+.lesson-builder-fields { gap: 18px; }
+
+/* Saved lessons */
+.saved-course-item { padding: 24px; }
+.saved-course-item:hover {
+  border-color: var(--primary);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.14);
+}
+.saved-course-actions button { border-radius: 999px; }
+.saved-course-open { background: var(--primary-soft); }
+
+/* Tablet */
+@media (max-width: 1000px) {
+  .dashboard-grid { grid-template-columns: 1fr; }
+  .lesson-builder-fields { grid-template-columns: 1fr 1fr; }
+  .lesson-builder-fields .btn { grid-column: 1 / -1; }
+}
+
+/* Phone */
+@media (max-width: 700px) {
+  .dashboard-topbar { flex-direction: column; align-items: stretch; }
+  .dashboard-search { width: 100%; }
+  .dashboard-panel, .saved-course-item { padding: 20px; }
+  .dashboard-progress-row { grid-template-columns: 1fr; gap: 10px; }
+  .dashboard-progress-value { text-align: left; }
+  .lesson-builder-fields { grid-template-columns: 1fr; }
+  .saved-course-list { grid-template-columns: 1fr; }
+}
+
+/* Fit all 5 stat cards on one row */
+.dashboard-stats {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)) !important;
+  gap: 14px !important;
+}
+.stat-card { padding: 18px !important; gap: 12px !important; }
+.stat-icon { width: 44px !important; height: 44px !important; }
+.stat-card > div { min-width: 0; }
+
+/* Number stays big */
+.stat-card strong:first-child { font-size: 26px; line-height: 1.1; }
+
+/* Any second <strong> in the card is the label, so make it small like the others */
+.stat-card strong ~ strong,
+.stat-card strong ~ span:not(.stat-icon) {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0 !important;
+  color: var(--ink-soft);
+}
+.stat-card small { line-height: 1.4; }
+/* Lesson progress bars: always loading */
+.progress-fill,
+.saved-course-progress span,
+.dashboard-progress-track span,
+.roadmap-progress-track span {
+  position: relative !important;
+  overflow: hidden !important;
+  min-width: 10px;
+  background-color: var(--primary) !important;
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.28) 0 10px,
+    transparent 10px 20px
+  ) !important;
+  background-size: 28px 28px !important;
+  animation: barStripes 0.8s linear infinite !important;
+}
+@keyframes barStripes {
+  from { background-position: 0 0; }
+  to   { background-position: 28px 0; }
+}
+
+/* Light shine sweeping across the filled part */
+.progress-fill::after,
+.saved-course-progress span::after,
+.dashboard-progress-track span::after,
+.roadmap-progress-track span::after {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0; left: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+  animation: barShine 1.4s ease-in-out infinite;
+}
+@keyframes barShine {
+  from { transform: translateX(-120%); }
+  to   { transform: translateX(260%); }
+}
+/* Study Shortcuts stays at the top and doesn't follow the scroll */
+.dashboard-grid { align-items: start; }
+.study-actions-panel {
+  position: static;
+  align-self: start;
+  height: auto;
+}
+
+/* Fix: hidden cards were still showing */
+.active-course-card[hidden],
+.empty-course-card[hidden] { display: none !important; }
+/* Current lesson progress bar */
+.active-course-card .progress-track {
+  position: relative;
+  height: 14px !important;
+  margin: 22px 0 18px;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+/* The track itself keeps a soft light moving, so it is alive even at 0% */
+.active-course-card .progress-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+  background-size: 40% 100%;
+  background-repeat: no-repeat;
+  animation: trackGlow 1.8s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes trackGlow {
+  from { background-position: -50% 0; }
+  to   { background-position: 150% 0; }
+}
+
+/* The filled part */
+.active-course-card .progress-fill {
+  position: relative;
+  min-width: 18px;
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--primary) !important;
+  background-image:
+    repeating-linear-gradient(45deg, rgba(255,255,255,0.25) 0 10px, transparent 10px 20px),
+    linear-gradient(90deg, var(--primary), #a78bfa) !important;
+  background-size: 28px 28px, 100% 100% !important;
+  box-shadow: 0 0 14px rgba(124, 58, 237, 0.55);
+  animation: fillStripes 0.8s linear infinite !important;
+}
+@keyframes fillStripes {
+  from { background-position: 0 0, 0 0; }
+  to   { background-position: 28px 0, 0 0; }
+}
+
+/* Shine sweeping across the fill */
+.active-course-card .progress-fill::after {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0; left: 0;
+  width: 50%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: fillShine 1.4s ease-in-out infinite;
+}
+@keyframes fillShine {
+  from { transform: translateX(-120%); }
+  to   { transform: translateX(260%); }
 }

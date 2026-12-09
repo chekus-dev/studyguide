@@ -1,4 +1,3 @@
-
 const { setGlobalDispatcher, Agent } = require('undici');
 setGlobalDispatcher(new Agent({ connections: 50, keepAliveTimeout: 60000 }));
 
@@ -66,7 +65,7 @@ let MODEL_POOL = ['gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-pro'];
 
 function getSubjectName(subject) {
   const subjectLabels = {
-    computer_studies: 'Computer Studies',
+    digital_technology: 'Digital Technology',
     english_language: 'English Language',
     english: 'English Language',
     mathematics: 'Mathematics',
@@ -101,8 +100,6 @@ async function fetchAvailableModels() {
 
       if (textModels.length > 0) {
         MODEL_POOL = textModels.sort((a, b) => {
-          // Gemini 2.5 models are retired for newly created keys and fail with 404,
-          // so keep them behind the current models even though ListModels still shows them.
           const score = (name) => {
             if (/^gemini-2\.5-(flash|pro)/.test(name)) return 0;
             if (name.includes('flash')) return 3;
@@ -747,7 +744,7 @@ async function searchYouTubeVideos(query, apiKey) {
   const url = new URL("https://www.googleapis.com/youtube/v3/search");
   url.searchParams.set("part", "snippet");
   url.searchParams.set("type", "video");
-  url.searchParams.set("maxResults", "8");
+  url.searchParams.set("maxResults", "15"); // CHANGED: 8 to 15
   url.searchParams.set("q", query);
   url.searchParams.set("safeSearch", "strict");
   url.searchParams.set("videoEmbeddable", "true");
@@ -791,7 +788,7 @@ app.get('/video-search', async (req, res) => {
         title: video.title,
         url: `https://www.youtube.com/watch?v=${video.id}`
       });
-      if (videos.length === 8) break;
+      if (videos.length === 15) break; // CHANGED: 8 to 15
     }
   };
 
@@ -841,7 +838,7 @@ app.get('/video-search', async (req, res) => {
   for (const { geminiClient, modelName } of geminiAttempts) {
     try {
       const model = geminiClient.getGenerativeModel({ model: modelName, tools: [{ googleSearch: {} }] });
-      const prompt = `Find up to 8 real YouTube videos that teach the school topic "${correctedTopic || topic}" in ${subjectName} to a ${level || "school"} student in Nigeria.
+      const prompt = `Find up to 10 real YouTube videos that teach the school topic "${correctedTopic || topic}" in ${subjectName} to a ${level || "school"} student in Nigeria.
       The videos must be age-appropriate, educational, and relevant to the Nigerian school curriculum.
       Return only individual YouTube video pages (youtube.com/watch or youtu.be links). Do not return channels, playlists, homepages, or search-result pages.
       List each video title and its full YouTube URL. Do not invent URLs; use only videos that actually appear in search results.`;
@@ -877,7 +874,7 @@ app.get('/video-search', async (req, res) => {
           title: titles.get(videoId) || `Video lesson: ${topic}`,
           url: `https://www.youtube.com/watch?v=${videoId}`
         });
-        if (videos.length === 8) break;
+        if (videos.length === 15) break; // CHANGED: 8 to 15
       }
 
       if (videos.length) return res.json({ videos, searchUrl, query, suggestions });

@@ -717,13 +717,13 @@ body:has(.video-page) {
 .video-page .video-card.active { border-color: var(--primary); box-shadow: 0 0 24px rgba(129, 140, 248, 0.6); }
 
 /* ---------- REVIEW PAGE ---------- */
-body[data-page="review"] { --primary: #0d9488; --primary-hover: #0f766e; --primary-soft: rgba(13, 148, 136, 0.14); }
+body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --primary-soft: rgba(116, 28, 108, 0.14); }
 
-[data-page="review"] .chat-header { background: linear-gradient(135deg, #0f766e, #134e4a); border: 0; }
+[data-page="review"] .chat-header { background: linear-gradient(135deg, #24760f, #1a721a); border: 0; }
 [data-page="review"] .chat-header h2,
 [data-page="review"] .chat-assistant-label,
 [data-page="review"] .chat-header-status { color: #fff; }
-[data-page="review"] .chat-avatar { border-radius: var(--radius-md); border-color: #5eead4; background: rgba(255,255,255,0.15); color: #fff; }
+[data-page="review"] .chat-avatar { border-radius: var(--radius-md); border-color: #312fad; background: rgba(255,255,255,0.15); color: #fff; }
 
 [data-page="review"] .chat-log { background: repeating-linear-gradient(var(--bg) 0 31px, var(--line) 31px 32px); background-attachment: local; }
 [data-page="review"] .message { max-width: 100%; align-self: stretch; }

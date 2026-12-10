@@ -1,4 +1,75 @@
 /* ==========================================================================
+   LANDING PAGE MOBILE OPTIMIZATION (FIXED)
+   ========================================================================== */
+
+@media (max-width: 768px) {
+  /* 1. Navbar */
+  .landing-nav { padding: 16px 20px; }
+  .landing-nav .brand { font-size: 20px !important; }
+  .landing-nav .brand svg { width: 24px !important; height: 24px !important; }
+  .landing-nav .btn { height: 40px !important; padding: 0 16px !important; font-size: 14px !important; }
+
+  /* 2. Hero Section */
+  .hero-section { padding: 50px 20px 40px; }
+  .hero-title { font-size: 38px !important; line-height: 1.15; }
+  .hero-subtitle { font-size: 16px !important; margin-bottom: 32px; }
+  .hero-actions { flex-direction: column; gap: 12px; }
+  .hero-actions .btn { width: 100%; height: 52px !important; font-size: 16px !important; }
+
+  /* 3. UI Mockup Window - THE FIX */
+  .mockup-container { margin: 20px auto 60px; padding: 0 16px; }
+  
+  /* Remove the 3D tilt */
+  .mockup-window { transform: rotateX(0) !important; border-radius: var(--radius-md); }
+  
+  /* Force the mockup body to single column and hide sidebar */
+  .mockup-body { 
+    grid-template-columns: 1fr !important; 
+    height: auto !important; 
+    min-height: 380px;
+  }
+  .mockup-sidebar { display: none !important; }
+  .mockup-content { padding: 16px !important; gap: 16px !important; }
+
+  /* Fix the 4-column stats grid (Overriding inline styles) */
+  .mockup-content > div:first-child {
+    grid-template-columns: repeat(2, 1fr) !important; 
+    gap: 8px !important;
+  }
+  .mockup-content > div:first-child > div {
+    padding: 12px !important;
+  }
+  /* Make the text inside the mockup stats smaller */
+  .mockup-content > div:first-child > div > div:first-child { font-size: 10px !important; }
+  .mockup-content > div:first-child > div > div:last-child { font-size: 18px !important; }
+
+  /* 4. Features Grid */
+  .features-section { padding: 60px 20px; }
+  .section-heading h2 { font-size: 28px !important; }
+  .section-heading p { font-size: 16px !important; }
+  .features-grid { grid-template-columns: 1fr !important; gap: 16px !important; }
+  .feature-card { padding: 24px !important; }
+
+  /* 5. Testimonials */
+  .testimonials-section { padding: 60px 20px; }
+  .testimonial-grid { grid-template-columns: 1fr !important; gap: 16px !important; }
+  .testimonial-card { padding: 24px !important; }
+
+  /* 6. Final CTA */
+  section[style*="text-align: center; padding: 100px 20px;"] { padding: 60px 20px !important; }
+  section[style*="text-align: center; padding: 100px 20px;"] h2 { font-size: 28px !important; }
+  section[style*="text-align: center; padding: 100px 20px;"] .btn { width: 100%; height: 52px !important; font-size: 16px !important; }
+}
+
+/* Extra Small Phones (iPhone SE) */
+@media (max-width: 400px) {
+  .hero-title { font-size: 32px !important; }
+  /* Drop the mockup stats to 1 column on very small screens */
+  .mockup-content > div:first-child { grid-template-columns: 1fr !important; }
+}
+
+
+/* ==========================================================================
    StudyGuide — Modern Premium Design System (Reduced Dashboard)
    ========================================================================== */
 
@@ -1257,4 +1328,144 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
 @keyframes fillShine {
   from { transform: translateX(-120%); }
   to   { transform: translateX(260%); }
+}
+
+/* ==========================================================================
+   LANDING PAGE MOBILE OPTIMIZATION
+   ========================================================================== */
+
+@media (max-width: 768px) {
+  /* 1. Navbar Adjustments */
+  .landing-nav {
+    padding: 16px 20px;
+  }
+  .landing-nav .brand {
+    font-size: 20px !important;
+  }
+  .landing-nav .brand svg {
+    width: 24px !important;
+    height: 24px !important;
+  }
+  .landing-nav .btn {
+    height: 40px !important;
+    padding: 0 16px !important;
+    font-size: 14px !important;
+  }
+
+  /* 2. Hero Section */
+  .hero-section {
+    padding: 60px 20px 40px;
+  }
+  .hero-title {
+    font-size: 38px !important; /* Smaller for phone screens */
+    line-height: 1.15;
+  }
+  .hero-subtitle {
+    font-size: 16px !important;
+    margin-bottom: 32px;
+  }
+  .hero-actions {
+    flex-direction: column; /* Stack buttons vertically */
+    gap: 12px;
+  }
+  .hero-actions .btn {
+    width: 100%;
+    height: 52px !important;
+    font-size: 16px !important;
+  }
+
+  /* 3. UI Mockup Window */
+  .mockup-container {
+    margin: 20px auto 60px;
+    padding: 0 16px;
+  }
+  .mockup-window {
+    transform: rotateX(0) !important; /* Remove the 3D tilt on mobile */
+    border-radius: var(--radius-md);
+  }
+  .mockup-header {
+    padding: 10px 16px;
+  }
+  .mockup-dot {
+    width: 10px; height: 10px;
+  }
+  .mockup-body {
+    height: 400px; /* Shorter height */
+  }
+  .mockup-content {
+    padding: 16px;
+    gap: 16px;
+  }
+  
+  /* Fix the 4-column stats grid inside the mockup */
+  .mockup-content > div:first-child {
+    grid-template-columns: repeat(2, 1fr) !important; 
+  }
+  .mockup-content > div:first-child > div {
+    padding: 12px !important;
+  }
+
+  /* 4. Features Grid */
+  .features-section {
+    padding: 60px 20px;
+  }
+  .section-heading {
+    margin-bottom: 40px;
+  }
+  .section-heading h2 {
+    font-size: 28px !important;
+  }
+  .section-heading p {
+    font-size: 16px !important;
+  }
+  .features-grid {
+    grid-template-columns: 1fr !important; /* One column */
+    gap: 16px !important;
+  }
+  .feature-card {
+    padding: 24px !important;
+  }
+  .feature-icon {
+    width: 48px; height: 48px;
+    margin-bottom: 16px;
+  }
+
+  /* 5. Testimonials */
+  .testimonials-section {
+    padding: 60px 20px;
+  }
+  .testimonial-grid {
+    grid-template-columns: 1fr !important; /* One column */
+    gap: 16px !important;
+  }
+  .testimonial-card {
+    padding: 24px !important;
+  }
+
+  /* 6. Final CTA */
+  section[style*="text-align: center; padding: 100px 20px;"] {
+    padding: 60px 20px !important;
+  }
+  section[style*="text-align: center; padding: 100px 20px;"] h2 {
+    font-size: 28px !important;
+  }
+  section[style*="text-align: center; padding: 100px 20px;"] .btn {
+    width: 100%;
+    height: 52px !important;
+    font-size: 16px !important;
+  }
+}
+
+/* Extra Small Phones (iPhone SE, etc) */
+@media (max-width: 380px) {
+  .hero-title {
+    font-size: 32px !important;
+  }
+  .landing-nav .btn {
+    padding: 0 12px !important;
+    font-size: 13px !important;
+  }
+  .mockup-content > div:first-child {
+    grid-template-columns: 1fr !important; /* Stack stats to 1 column */
+  }
 }

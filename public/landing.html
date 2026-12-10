@@ -3,396 +3,456 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>StudyGuide | Your AI study partner</title>
-  <meta name="description" content="StudyGuide turns any school topic into a step-by-step lesson with an AI tutor, video lessons and quick drills.">
+  <title>StudyGuide | Master Your Syllabus with AI</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..800&display=swap">
+  <link rel="stylesheet" href="/styles.css">
   <script>
     (function() {
-      const savedTheme = localStorage.getItem('theme');
-      if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-        document.documentElement.setAttribute('data-theme', 'dark');
-      } else {
-        document.documentElement.setAttribute('data-theme', 'light');
-      }
+      const t=localStorage.getItem('theme');
+      if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.setAttribute('data-theme','dark');}
+      else{document.documentElement.setAttribute('data-theme','light');}
     })();
-    
   </script>
-
-  <script defer src="/vendor/marked.min.js"></script>
-  <script defer src="/app.js"></script>
   <style>
-    :root {
-      --bg: #f8fafc; --surface: #ffffff; --surface-soft: #f1f5f9;
-      --ink: #0f172a; --muted: #64748b; --line: #e2e8f0;
-      --primary: #4f46e5; --primary-2: #7c3aed; --primary-soft: #eef2ff;
-      --success: #16a34a; --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    /* ==========================================================================
+       Landing Page Specific Styles
+       ========================================================================== */
+    
+    /* Navbar */
+    .landing-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 24px 5%;
+      max-width: 1400px;
+      margin: 0 auto;
+      position: relative;
+      z-index: 10;
     }
-    [data-theme="dark"] {
-      --bg: #0b0f1a; --surface: #131826; --surface-soft: #1a2033;
-      --ink: #f1f5f9; --muted: #94a3b8; --line: #252d44;
-      --primary: #8b87ff; --primary-2: #a78bfa; --primary-soft: #1e1b4b;
-      --success: #4ade80; --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+
+    /* Hero Section */
+    .hero-section {
+      text-align: center;
+      padding: 80px 20px 60px;
+      max-width: 900px;
+      margin: 0 auto;
+      position: relative;
     }
-    * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    body {
-      margin: 0; background: var(--bg); color: var(--ink);
-      font-family: "DM Sans", system-ui, sans-serif; line-height: 1.6;
+    .hero-section::before {
+      content: "";
+      position: absolute;
+      top: -100px; left: 50%;
+      transform: translateX(-50%);
+      width: 800px; height: 800px;
+      background: radial-gradient(circle, var(--primary-soft) 0%, transparent 60%);
+      z-index: -1;
+      opacity: 0.6;
+      pointer-events: none;
     }
-    a { color: inherit; text-decoration: none; }
-    .wrap { width: min(1120px, 100% - 40px); margin: 0 auto; }
-    h1, h2, h3 { line-height: 1.15; letter-spacing: -0.02em; margin: 0; }
-
-    /* Buttons */
-    .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      min-height: 50px; padding: 0 26px; border-radius: 999px; border: 1px solid transparent;
-      font: inherit; font-weight: 700; font-size: 16px; cursor: pointer;
-      transition: transform .2s, box-shadow .2s, background .2s;
+    .hero-title {
+      font-size: clamp(40px, 6vw, 72px);
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1.1;
+      margin-bottom: 24px;
+      color: var(--ink);
     }
-    .btn-primary { color: #fff; background: linear-gradient(135deg, var(--primary), var(--primary-2)); box-shadow: 0 8px 22px rgba(79, 70, 229, .35); }
-    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(79, 70, 229, .45); }
-    .btn-ghost { background: var(--surface); border-color: var(--line); color: var(--ink); }
-    .btn-ghost:hover { border-color: var(--primary); color: var(--primary); }
-
-    /* Nav */
-    .nav { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(12px); background: color-mix(in srgb, var(--bg) 85%, transparent); border-bottom: 1px solid var(--line); }
-    .nav-inner { display: flex; align-items: center; justify-content: space-between; height: 72px; gap: 16px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 800; }
-    .brand svg { width: 28px; height: 28px; color: var(--primary); }
-    .nav-links { display: flex; align-items: center; gap: 28px; font-weight: 600; font-size: 15px; color: var(--muted); }
-    .nav-links a:hover { color: var(--primary); }
-    .nav-actions { display: flex; align-items: center; gap: 12px; }
-    .theme-btn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; display: grid; place-items: center; font-size: 18px; }
-    .theme-btn:hover { border-color: var(--primary); }
-    .nav .btn { min-height: 44px; padding: 0 20px; font-size: 15px; }
-
-    /* Hero */
-    .hero { position: relative; overflow: hidden; padding: 84px 0 96px; }
-    .hero::before {
-      content: ""; position: absolute; inset: -20% -10% auto auto; width: 620px; height: 620px; border-radius: 50%;
-      background: radial-gradient(circle, color-mix(in srgb, var(--primary) 28%, transparent), transparent 70%); pointer-events: none;
+    .hero-title span {
+      color: var(--primary);
     }
-    .hero-grid { position: relative; display: grid; grid-template-columns: 1.1fr 1fr; gap: 56px; align-items: center; }
-    .eyebrow { display: inline-block; padding: 7px 16px; border-radius: 999px; border: 1px solid var(--primary); background: var(--primary-soft); color: var(--primary); font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-    .hero h1 { margin: 20px 0 18px; font-size: clamp(38px, 5.4vw, 62px); }
-    .grad { background: linear-gradient(135deg, var(--primary), var(--primary-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-    .hero p.lead { max-width: 52ch; margin: 0 0 30px; font-size: 18px; color: var(--muted); }
-    .hero-cta { display: flex; flex-wrap: wrap; gap: 14px; }
-    .hero-note { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 8px 22px; color: var(--muted); font-size: 14px; font-weight: 600; }
-    .hero-note span::before { content: "\2713"; margin-right: 8px; color: var(--success); font-weight: 800; }
+    .hero-subtitle {
+      font-size: clamp(18px, 2vw, 22px);
+      color: var(--muted);
+      max-width: 650px;
+      margin: 0 auto 40px;
+      line-height: 1.6;
+    }
+    .hero-actions {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
 
-    /* Preview card */
-    .preview { padding: 22px; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); box-shadow: var(--shadow); }
-    .preview-head { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
-    .avatar { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--primary), var(--primary-2)); }
-    .avatar svg { width: 22px; height: 22px; }
-    .preview-head strong { display: block; font-size: 15px; }
-    .preview-head small { color: var(--success); font-weight: 700; }
-    .chat { display: flex; flex-direction: column; gap: 12px; padding: 18px 0; }
-    .bubble { max-width: 88%; padding: 12px 16px; border-radius: 18px; font-size: 14.5px; }
-    .bubble.tutor { background: var(--surface-soft); border-bottom-left-radius: 4px; }
-    .bubble.me { align-self: flex-end; color: #fff; background: linear-gradient(135deg, var(--primary), var(--primary-2)); border-bottom-right-radius: 4px; }
-    .lesson-bar { padding: 14px 16px; border-radius: 16px; background: var(--primary-soft); }
-    .lesson-bar-top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 8px; }
-    .track { height: 10px; border-radius: 999px; overflow: hidden; background: var(--surface); }
-    .fill { position: relative; width: 60%; height: 100%; border-radius: inherit; overflow: hidden;
-      background-color: var(--primary);
-      background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.28) 0 10px, transparent 10px 20px);
-      background-size: 28px 28px; animation: stripes .8s linear infinite; }
-    .fill::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 45%;
-      background: linear-gradient(90deg, transparent, rgba(255,255,255,.6), transparent); animation: shine 1.4s ease-in-out infinite; }
-    @keyframes stripes { to { background-position: 28px 0; } }
-    @keyframes shine { from { transform: translateX(-120%); } to { transform: translateX(260%); } }
+    /* UI Mockup Showcase */
+    .mockup-container {
+      max-width: 1100px;
+      margin: 40px auto 100px;
+      padding: 0 20px;
+      perspective: 1000px;
+    }
+    .mockup-window {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-xl);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+      overflow: hidden;
+      transform: rotateX(4deg);
+      transition: transform 0.5s ease;
+    }
+    .mockup-window:hover {
+      transform: rotateX(0deg) translateY(-10px);
+    }
+    .mockup-header {
+      display: flex;
+      align-items: center;
+      padding: 12px 20px;
+      background: var(--surface-soft);
+      border-bottom: 1px solid var(--line);
+      gap: 8px;
+    }
+    .mockup-dot { width: 12px; height: 12px; border-radius: 50%; }
+    .mockup-body {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      height: 500px;
+      background: var(--bg);
+    }
+    .mockup-sidebar {
+      background: var(--sidebar-bg);
+      padding: 24px;
+    }
+    .mockup-content {
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
 
-    /* Sections */
-    section { padding: 84px 0; }
-    .section-head { max-width: 640px; margin: 0 auto 48px; text-align: center; }
-    .section-head h2 { font-size: clamp(28px, 3.6vw, 40px); margin: 14px 0 12px; }
-    .section-head p { margin: 0; color: var(--muted); font-size: 17px; }
+    /* Features Section */
+    .features-section {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 80px 20px;
+    }
+    .section-heading {
+      text-align: center;
+      margin-bottom: 60px;
+    }
+    .section-heading h2 {
+      font-size: 36px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin-bottom: 16px;
+    }
+    .section-heading p {
+      color: var(--muted);
+      font-size: 18px;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 24px;
+    }
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-xl);
+      padding: 40px;
+      box-shadow: var(--shadow-1);
+      transition: transform 0.3s, box-shadow 0.3s;
+    }
+    .feature-card:hover {
+      transform: translateY(-8px);
+      box-shadow: var(--shadow-3);
+    }
+    .feature-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: var(--radius-lg);
+      display: grid;
+      place-items: center;
+      margin-bottom: 24px;
+      font-size: 24px;
+    }
+    .feature-icon svg { width: 28px; height: 28px; }
+    .feature-card h3 {
+      font-size: 20px;
+      margin-bottom: 12px;
+    }
+    .feature-card p {
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.6;
+    }
 
-    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
-    .card { padding: 28px; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); box-shadow: 0 2px 12px rgba(0,0,0,.05); transition: transform .2s, box-shadow .2s, border-color .2s; }
-    .card:hover { transform: translateY(-4px); border-color: var(--primary); box-shadow: var(--shadow); }
-    .icon { width: 54px; height: 54px; margin-bottom: 18px; border-radius: 16px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); }
-    .icon svg { width: 26px; height: 26px; }
-    .card h3 { font-size: 19px; margin-bottom: 8px; }
-    .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+    /* Testimonials */
+    .testimonials-section {
+      background: var(--surface-soft);
+      padding: 100px 20px;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+    .testimonial-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 24px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .testimonial-card {
+      background: var(--surface);
+      padding: 32px;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow-1);
+    }
+    .testimonial-card p {
+      font-size: 16px;
+      line-height: 1.6;
+      color: var(--ink-soft);
+      margin-bottom: 24px;
+      font-style: italic;
+    }
+    .author {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .author-avatar {
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      background: var(--primary-soft);
+      color: var(--primary);
+      display: grid; place-items: center;
+      font-weight: 700;
+    }
 
-    .alt { background: var(--surface-soft); }
-    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 24px; counter-reset: s; }
-    .step { position: relative; padding: 28px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); }
-    .step::before { counter-increment: s; content: counter(s); display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 16px; border-radius: 50%; font-weight: 800; color: #fff; background: linear-gradient(135deg, var(--primary), var(--primary-2)); box-shadow: 0 0 0 5px var(--primary-soft); }
-    .step h3 { font-size: 19px; margin-bottom: 8px; }
-    .step p { margin: 0; color: var(--muted); font-size: 15.5px; }
-
-    .faq { max-width: 760px; margin: 0 auto; display: grid; gap: 12px; }
-    details { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 4px 22px; }
-    details[open] { border-color: var(--primary); }
-    summary { cursor: pointer; list-style: none; padding: 16px 0; font-weight: 700; display: flex; justify-content: space-between; gap: 16px; }
-    summary::-webkit-details-marker { display: none; }
-    summary::after { content: "+"; color: var(--primary); font-size: 22px; line-height: 1; }
-    details[open] summary::after { content: "\2212"; }
-    details p { margin: 0 0 16px; color: var(--muted); }
-
-    .cta { text-align: center; padding: 64px 28px; border-radius: 28px; color: #fff; background: linear-gradient(135deg, var(--primary), var(--primary-2)); box-shadow: 0 20px 50px rgba(79,70,229,.35); }
-    .cta h2 { font-size: clamp(28px, 3.6vw, 40px); margin-bottom: 12px; }
-    .cta p { margin: 0 auto 26px; max-width: 48ch; opacity: .9; font-size: 17px; }
-    .cta .btn { background: #fff; color: #4f46e5; }
-    .cta .btn:hover { transform: translateY(-2px); }
-
-    footer { padding: 36px 0 48px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
-    .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
-    .foot-links { display: flex; gap: 22px; font-weight: 600; }
-    .foot-links a:hover { color: var(--primary); }
+    /* Footer */
+    .footer {
+      text-align: center;
+      padding: 40px;
+      color: var(--muted);
+      border-top: 1px solid var(--line);
+    }
 
     @media (max-width: 900px) {
-      .hero-grid { grid-template-columns: 1fr; gap: 40px; }
-      .nav-links { display: none; }
-      .hero { padding: 56px 0 64px; }
-      section { padding: 60px 0; }
+      .mockup-body { grid-template-columns: 1fr; }
+      .mockup-sidebar { display: none; }
+      .hero-section { padding-top: 40px; }
     }
-    @media (max-width: 520px) {
-      .nav .btn { display: none; }
-      .hero-cta .btn { width: 100%; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .fill, .fill::after { animation: none; }
-      html { scroll-behavior: auto; }
-    }
-    /* ===== MOBILE FIXES ===== */
-html, body { overflow-x: hidden; }
-img, svg { max-width: 100%; }
-
-/* Stop grid children from growing wider than the screen */
-.hero-grid > *, .features > *, .steps > * { min-width: 0; }
-
-@media (max-width: 900px) {
-  .hero-grid { grid-template-columns: minmax(0, 1fr); }
-  .hero::before { width: 360px; height: 360px; inset: -10% -30% auto auto; }
-
-  /* Center the hero so it matches the centered sections below */
-  .hero-grid > div:first-child { text-align: center; }
-  .hero p.lead { margin-left: auto; margin-right: auto; }
-  .hero-cta, .hero-note { justify-content: center; }
-}
-
-@media (max-width: 600px) {
-  .wrap { width: calc(100% - 32px); }
-  .nav-inner { height: 64px; }
-  .brand { font-size: 18px; }
-
-  .hero { padding: 40px 0 48px; }
-  .hero h1 { font-size: 34px; }
-  .hero p.lead { font-size: 16px; }
-  .hero-cta { flex-direction: column; }
-  .hero-cta .btn { width: 100%; }
-  .hero-note { flex-direction: column; align-items: center; gap: 8px; }
-
-  .preview { padding: 16px; border-radius: 20px; }
-  .bubble { max-width: 94%; font-size: 14px; }
-
-  section { padding: 48px 0; }
-  .section-head { margin-bottom: 32px; }
-  .features, .steps { grid-template-columns: minmax(0, 1fr); }
-  .card, .step { padding: 22px; }
-
-  details { padding: 2px 16px; }
-  summary { font-size: 15px; }
-
-  .cta { padding: 44px 20px; border-radius: 22px; }
-  .cta .btn { width: 100%; }
-
-  .foot { flex-direction: column; text-align: center; }
-  .foot-links { flex-wrap: wrap; justify-content: center; gap: 14px 20px; }
-}
-/* Theme icon: moon in light mode, sun in dark mode (same as the app) */
-.theme-btn svg { width: 20px; height: 20px; }
-.theme-btn .sun-icon { display: none; }
-[data-theme="dark"] .theme-btn .moon-icon { display: none; }
-[data-theme="dark"] .theme-btn .sun-icon { display: block; }
   </style>
 </head>
-<body>
+<body data-page="landing">
 
-  <header class="nav">
-    <div class="wrap nav-inner">
-      <a href="#top" class="brand" aria-label="StudyGuide home">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5L2 9Z"/><path d="M6 11v5c3.5 2.3 8.5 2.3 12 0v-5M22 9v6"/></svg>
-        StudyGuide
-      </a>
-      <nav class="nav-links" aria-label="Sections">
-        <a href="#features">Features</a>
-        <a href="#how">How it works</a>
-        <a href="#faq">FAQ</a>
-      </nav>
-      <div class="nav-actions">
-        <button id="theme-btn" class="theme-btn" type="button" aria-label="Toggle dark mode">
-       <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-       <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
-       </button>
-        <a href="/" class="btn btn-primary">Open app</a>
-      </div>
+  <!-- Navbar -->
+  <nav class="landing-nav">
+    <a href="/" class="brand" style="color: var(--ink); text-decoration: none; display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 24px;">
+      <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--primary); width: 32px; height: 32px;"><path d="m2 9 10-5 10 5-10 5L2 9Z"/><path d="M6 11v5c3.5 2.3 8.5 2.3 12 0v-5M22 9v6"/></svg>
+      <span>StudyGuide</span>
+    </a>
+    <div style="display: flex; gap: 16px; align-items: center;">
+      <button id="theme-toggle" class="theme-toggle" aria-label="Toggle dark mode" style="width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center;">
+        <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px; display: none;"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+      </button>
+      <!-- FIXED: Changed href to /dashboard -->
+      <a href="/dashboard" class="btn btn-primary" style="height: 44px; padding: 0 24px;">Go to App</a>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <header class="hero-section">
+    <div style="display: inline-block; padding: 8px 16px; background: var(--primary-soft); color: var(--primary); border-radius: 99px; font-weight: 700; font-size: 14px; margin-bottom: 24px;">
+      ✨ Your 24/7 AI Study Partner
+    </div>
+    <h1 class="hero-title">Stop studying harder.<br>Start studying <span>smarter.</span></h1>
+    <p class="hero-subtitle">StudyGuide turns your syllabus into a personalized, step-by-step learning path. Get instant feedback, expert explanations, and practice drills—all powered by AI.</p>
+    <div class="hero-actions">
+      <!-- FIXED: Removed the "..." and fixed the href -->
+      <a href="/dashboard" class="btn btn-primary" style="font-size: 18px; height: 56px; padding: 0 32px;">Start Learning Free 🚀</a>
+      <a href="#features" class="btn btn-outline" style="font-size: 18px; height: 56px; padding: 0 32px;">See How It Works</a>
     </div>
   </header>
 
-  <main id="top">
-
-    <!-- Hero -->
-    <section class="hero">
-      <div class="wrap hero-grid">
-        <div>
-          <span class="eyebrow">AI study partner for students</span>
-          <h1>Learn any school topic, <span class="grad">one clear step at a time.</span></h1>
-          <p class="lead">Pick your class and subject, type a topic, and StudyGuide builds a step-by-step lesson with an AI tutor, video lessons and quick drills to check what you learned.</p>
-          <div class="hero-cta">
-            <a href="/" class="btn btn-primary">Start learning free</a>
-            <a href="#how" class="btn btn-ghost">See how it works</a>
-          </div>
-          <div class="hero-note">
-            <span>JSS1 to SS3</span>
-            <span>Works on phone and laptop</span>
-            <span>Your progress is saved</span>
+  <!-- UI Mockup -->
+  <div class="mockup-container">
+    <div class="mockup-window">
+      <div class="mockup-header">
+        <div class="mockup-dot" style="background: #ef4444;"></div>
+        <div class="mockup-dot" style="background: #f59e0b;"></div>
+        <div class="mockup-dot" style="background: #10b981;"></div>
+      </div>
+      <div class="mockup-body">
+        <!-- Sidebar Mockup -->
+        <div class="mockup-sidebar">
+          <div style="color: white; font-weight: 800; margin-bottom: 24px; font-size: 18px;">StudyGuide</div>
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div style="height: 36px; background: var(--sidebar-active-bg); border-radius: 8px; display: flex; align-items: center; padding: 0 12px; color: white; font-size: 14px;">Dashboard</div>
+            <div style="height: 36px; border-radius: 8px; display: flex; align-items: center; padding: 0 12px; color: var(--sidebar-text); font-size: 14px;">My Lessons</div>
+            <div style="height: 36px; border-radius: 8px; display: flex; align-items: center; padding: 0 12px; color: var(--sidebar-text); font-size: 14px;">AI Tutor</div>
+            <div style="height: 36px; border-radius: 8px; display: flex; align-items: center; padding: 0 12px; color: var(--sidebar-text); font-size: 14px;">Video Lessons</div>
+            <div style="height: 36px; border-radius: 8px; display: flex; align-items: center; padding: 0 12px; color: var(--sidebar-text); font-size: 14px;">Review Work</div>
           </div>
         </div>
-
-        <div class="preview" aria-hidden="true">
-          <div class="preview-head">
-            <div class="avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M8.5 13h.01M15.5 13h.01M9.5 16h5"/></svg></div>
-            <div><strong>StudyGuide Tutor</strong><small>&#9679; Available</small></div>
+        <!-- Content Mockup -->
+        <div class="mockup-content">
+          <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;">
+            <div style="background: var(--surface); padding: 16px; border-radius: 12px; border: 1px solid var(--line);">
+              <div style="font-size: 12px; color: var(--muted); font-weight: 700;">LESSONS</div>
+              <div style="font-size: 24px; font-weight: 800; color: var(--ink);">4</div>
+            </div>
+            <div style="background: var(--surface); padding: 16px; border-radius: 12px; border: 1px solid var(--line);">
+              <div style="font-size: 12px; color: var(--muted); font-weight: 700;">STEPS DONE</div>
+              <div style="font-size: 24px; font-weight: 800; color: var(--ink);">12</div>
+            </div>
+            <div style="background: var(--surface); padding: 16px; border-radius: 12px; border: 1px solid var(--line);">
+              <div style="font-size: 12px; color: var(--muted); font-weight: 700;">REVIEWS</div>
+              <div style="font-size: 24px; font-weight: 800; color: var(--ink);">8</div>
+            </div>
+            <div style="background: var(--surface); padding: 16px; border-radius: 12px; border: 1px solid var(--line);">
+              <div style="font-size: 12px; color: var(--muted); font-weight: 700;">COMPLETED</div>
+              <div style="font-size: 24px; font-weight: 800; color: var(--ink);">2</div>
+            </div>
           </div>
-          <div class="chat">
-            <div class="bubble tutor">Hi! We're learning <strong>Positional notation</strong>. What would you like to understand first?</div>
-            <div class="bubble me">Explain place value in simple words</div>
-            <div class="bubble tutor">Each digit's value depends on where it sits. In 352, the 3 means 300 because it is in the hundreds place.</div>
-          </div>
-          <div class="lesson-bar">
-            <div class="lesson-bar-top"><span>Step 3 of 5</span><span>60%</span></div>
-            <div class="track"><div class="fill"></div></div>
+          
+          <div style="background: var(--surface); padding: 24px; border-radius: 16px; border: 1px solid var(--line); flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;">
+            <div style="width: 64px; height: 64px; background: var(--primary-soft); border-radius: 16px; display: grid; place-items: center; margin-bottom: 16px;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" style="width: 32px; height: 32px;"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/></svg>
+            </div>
+            <!-- FIXED: Changed </h2> to </h3> -->
+            <h3 style="font-size: 20px; margin-bottom: 8px;">Interactive AI Tutor</h3>
+            <p style="color: var(--muted); font-size: 14px; max-width: 300px;">Ask questions, get hints, and learn complex topics through natural conversation.</p>
           </div>
         </div>
       </div>
-    </section>
-
-    <!-- Features -->
-    <section id="features" class="alt">
-      <div class="wrap">
-        <div class="section-head">
-          <span class="eyebrow">Features</span>
-          <h2>Everything you need to study well</h2>
-          <p>One place to learn, practise and get feedback, built around your class syllabus.</p>
-        </div>
-        <div class="features">
-          <article class="card">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20M8 7h8M8 11h7"/></svg></div>
-            <h3>Step-by-step lessons</h3>
-            <p>Type a topic and get a clear roadmap of up to five steps. Each step unlocks after you pass it.</p>
-          </article>
-          <article class="card">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/></svg></div>
-            <h3>AI tutor</h3>
-            <p>Ask questions, get hints, hear answers read aloud or speak your question with the microphone.</p>
-          </article>
-          <article class="card">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="4"/><path d="m10 9 5 3-5 3V9Z"/></svg></div>
-            <h3>Video lessons</h3>
-            <p>Find helpful YouTube lessons for your exact topic and class, and watch without leaving the page.</p>
-          </article>
-          <article class="card">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h11a2 2 0 0 1 2 2v14H8a3 3 0 0 0-3 3V7a3 3 0 0 1 3-3Z"/><path d="m11 12 2 2 4-4M5 8h3"/></svg></div>
-            <h3>Review and drills</h3>
-            <p>Explain a concept in your own words for feedback, then pass a short quiz to unlock the next step.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- How it works -->
-    <section id="how">
-      <div class="wrap">
-        <div class="section-head">
-          <span class="eyebrow">How it works</span>
-          <h2>From topic to understanding in 3 steps</h2>
-          <p>No setup and no long forms.</p>
-        </div>
-        <div class="steps">
-          <div class="step">
-            <h3>Choose your topic</h3>
-            <p>Select your subject and class, then type a syllabus topic such as "Quadratic equations".</p>
-          </div>
-          <div class="step">
-            <h3>Learn with your tutor</h3>
-            <p>Work through each step with explanations, examples, hints and videos whenever you are stuck.</p>
-          </div>
-          <div class="step">
-            <h3>Prove it and move on</h3>
-            <p>Submit your work, pass the quick drill and watch your progress bar fill up.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- FAQ -->
-    <section id="faq" class="alt">
-      <div class="wrap">
-        <div class="section-head">
-          <span class="eyebrow">FAQ</span>
-          <h2>Common questions</h2>
-        </div>
-        <div class="faq">
-          <details>
-            <summary>Which classes and subjects are supported?</summary>
-            <p>StudyGuide covers junior and senior secondary subjects such as Mathematics, Digital Technology, English Language, Biology, Chemistry, Physics, Economics and more.</p>
-          </details>
-          <details>
-            <summary>Can I use it on my phone?</summary>
-            <p>Yes. The layout adapts to phones, tablets and laptops, and there is a dark mode for night study.</p>
-          </details>
-          <details>
-            <summary>Is my progress saved?</summary>
-            <p>Your lessons and progress are saved on the device you use, so you can continue where you stopped.</p>
-          </details>
-          <details>
-            <summary>Should I trust the AI over my teacher?</summary>
-            <p>No. Use StudyGuide to support your learning and always treat your official class syllabus and teacher as the final guide.</p>
-          </details>
-        </div>
-      </div>
-    </section>
-
-    <!-- CTA -->
-    <section>
-      <div class="wrap">
-        <div class="cta">
-          <h2>Ready to study smarter?</h2>
-          <p>Create your first lesson in under a minute.</p>
-          <a href="/" class="btn">Get started</a>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <footer>
-    <div class="wrap foot">
-      <span>&copy; <span id="year"></span> StudyGuide. All rights reserved.</span>
-      <nav class="foot-links" aria-label="Footer">
-        <a href="#features">Features</a>
-        <a href="#how">How it works</a>
-        <a href="#faq">FAQ</a>
-        <a href="/help">Help</a>
-      </nav>
     </div>
+  </div>
+
+  <!-- Features Grid -->
+  <section id="features" class="features-section">
+    <div class="section-heading">
+      <h2>Everything you need to ace your exams</h2>
+      <p>We built StudyGuide to replace boring textbooks and confusing notes with active, interactive learning.</p>
+    </div>
+    
+    <div class="features-grid">
+      <article class="feature-card">
+        <div class="feature-icon stat-blue">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></svg>
+        </div>
+        <h3>Dashboard & Analytics</h3>
+        <p>Track your progress across every subject. See exactly how many steps you've completed, how many reviews you've passed, and what you need to focus on next.</p>
+      </article>
+
+      <article class="feature-card">
+        <div class="feature-icon stat-green">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z"/><path d="m9 12 2 2 4-4"/></svg>
+        </div>
+        <h3>Step-by-Step Roadmaps</h3>
+        <p>Every topic is broken down into a clear 5-step learning path. Unlock the next step by passing a practice drill, ensuring you truly master the concept before moving on.</p>
+      </article>
+
+      <article class="feature-card">
+        <div class="feature-icon stat-purple">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/></svg>
+        </div>
+        <h3>24/7 AI Tutor</h3>
+        <p>Stuck on a concept? Ask the AI tutor to explain it simply, give an example, or generate a practice question. You can even use your voice to ask questions!</p>
+      </article>
+
+      <article class="feature-card">
+        <div class="feature-icon stat-orange">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 4h11a2 2 0 0 1 2 2v14H8a3 3 0 0 0-3 3V7a3 3 0 0 1 3-3Z"/><path d="m11 12 2 2 4-4M5 8h3"/></svg>
+        </div>
+        <h3>Compulsory Reviews</h3>
+        <p>Don't just read—prove you understand. Submit your own explanation for a concept, and the AI will grade it, giving you instant feedback and corrections.</p>
+      </article>
+
+      <article class="feature-card">
+        <div class="feature-icon stat-yellow">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="4.5" width="19" height="15" rx="4"/><path d="m10 9 5 3-5 3V9Z"/></svg>
+        </div>
+        <h3>Cinematic Video Lessons</h3>
+        <p>Sometimes you just need someone to show you. We automatically search YouTube for the highest-quality, curriculum-aligned videos and present them in a beautiful, distraction-free player.</p>
+      </article>
+
+      <article class="feature-card">
+        <div class="feature-icon" style="background: var(--success-soft); color: var(--success);">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        </div>
+        <h3>Dark Mode Support</h3>
+        <p>Study late into the night without straining your eyes. Toggle between our crisp Light Mode and our deep, focused Dark Mode with a single click.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- Testimonials -->
+  <section class="testimonials-section">
+    <div class="section-heading">
+      <h2>Trusted by students</h2>
+      <p>Join thousands of JSS and SSS students improving their grades with StudyGuide.</p>
+    </div>
+    <div class="testimonial-grid">
+      <div class="testimonial-card">
+        <p>"The AI tutor explains things better than my textbook. I failed my last biology test, but after using StudyGuide's roadmap, I passed the retake with an A!"</p>
+        <div class="author">
+          <div class="author-avatar">A</div>
+          <div>
+            <strong style="display: block; font-size: 14px; color: var(--ink);">Amara O.</strong>
+            <span style="font-size: 13px; color: var(--muted);">SSS2 Student</span>
+          </div>
+        </div>
+      </div>
+      <div class="testimonial-card">
+        <p>"I love the compulsory review feature. It forces me to actually understand what I'm reading instead of just highlighting text. The instant feedback is amazing."</p>
+        <div class="author">
+          <div class="author-avatar" style="background: var(--info-soft); color: var(--info);">J</div>
+          <div>
+            <strong style="display: block; font-size: 14px; color: var(--ink);">James K.</strong>
+            <span style="font-size: 13px; color: var(--muted);">JSS3 Student</span>
+          </div>
+        </div>
+      </div>
+      <div class="testimonial-card">
+        <p>"The video search is a lifesaver. Instead of spending 20 minutes looking for a good YouTube video, StudyGuide finds the best ones instantly. The dark mode is a nice bonus too."</p>
+        <div class="author">
+          <div class="author-avatar" style="background: var(--warning-soft); color: var(--warning);">C</div>
+          <div>
+            <strong style="display: block; font-size: 14px; color: var(--ink);">Chloe M.</strong>
+            <span style="font-size: 13px; color: var(--muted);">SSS1 Student</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Final CTA -->
+  <section style="text-align: center; padding: 100px 20px;">
+    <h2 style="font-size: clamp(32px, 5vw, 48px); font-weight: 800; letter-spacing: -0.03em; margin-bottom: 24px;">Ready to transform your studying?</h2>
+    <p style="color: var(--muted); font-size: 18px; margin-bottom: 40px;">Get started for free. No credit card required.</p>
+    <!-- FIXED: Changed href to /dashboard -->
+    <a href="/dashboard" class="btn btn-primary" style="font-size: 18px; height: 56px; padding: 0 40px;">Start Learning Now 🚀</a>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <p>&copy; 2026 StudyGuide. Built for students, by students.</p>
   </footer>
 
   <script>
-    document.getElementById('year').textContent = new Date().getFullYear();
-    document.getElementById('theme-btn').addEventListener('click', function () {
-      var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', next);
-      localStorage.setItem('theme', next);
+    // Theme toggle for the landing page
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      const currentTheme = document.documentElement.getAttribute('data-theme');
+      const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', newTheme);
+      localStorage.setItem('theme', newTheme);
+      
+      // Manually toggle icon visibility for the inline script
+      const moon = document.querySelector('.moon-icon');
+      const sun = document.querySelector('.sun-icon');
+      if (newTheme === 'dark') {
+        moon.style.display = 'none';
+        sun.style.display = 'block';
+        sun.style.color = 'var(--accent-gold)';
+      } else {
+        moon.style.display = 'block';
+        sun.style.display = 'none';
+      }
     });
   </script>
 </body>

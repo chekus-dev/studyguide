@@ -159,7 +159,7 @@
 
   --success: #34d399;
   --success-soft: #064e3b;
-  --warning: #fbbf24;
+  --warning: #3ab409;
   --warning-soft: #451a03;
   --danger: #f87171;
   --danger-soft: #450a0a;
@@ -208,7 +208,7 @@ img, svg { display: block; max-width: 100%; }
 }
 
 /* ---------- 4. THEME TOGGLE BUTTON ---------- */
-.theme-toggle { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); transition: all 0.2s; box-shadow: var(--shadow-1); }
+.theme-toggle { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); transition: all 0.2s; box-shadow: var(--shadow-1); }
 .theme-toggle:hover { background: var(--surface-soft); transform: scale(1.05); }
 .theme-toggle .sun-icon { display: none; width: 20px; height: 20px; }
 .theme-toggle .moon-icon { display: block; width: 20px; height: 20px; }

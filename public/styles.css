@@ -62,8 +62,8 @@
 }
 
 /* Extra Small Phones (iPhone SE) */
-@media (max-width: 400px) {
-  .hero-title { font-size: 32px !important; }
+@media (max-width: 300px) {
+  .hero-title { font-size: 20px !important; }
   /* Drop the mockup stats to 1 column on very small screens */
   .mockup-content > div:first-child { grid-template-columns: 1fr !important; }
 }
@@ -82,8 +82,8 @@
   /* Surfaces */
   --bg: #f8fafc;
   --surface: #ffffff;
-  --surface-soft: #f1f5f9;
-  --surface-sunken: #e2e8f0;
+  --surface-soft: #f8f9f1;
+  --surface-sunken: #b4bf13;
 
   /* Text */
   --ink: #0f172a;

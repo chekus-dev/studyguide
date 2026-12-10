@@ -892,6 +892,9 @@ app.get('/video-search', async (req, res) => {
     suggestions
   });
 });
+app.get('/welcome', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'landing.html'));
+});
 
 app.use((req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));

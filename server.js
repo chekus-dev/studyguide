@@ -288,7 +288,7 @@ function createTutorMessage(mode, message, subject, level) {
     finalMessage = `[SYSTEM: This is a compulsory assessment of the student's submitted work.
     Assess the attempt against the current lesson step.
     Reject the attempt if it shows a misunderstanding of the lesson step.
-    Reject any AI-generated or copied content that does not demonstrate the student's own understanding.
+    Reject any AI-generated or copied content that does not demonstrate the student's own understanding at all costs.
     And be very polite and encouraging in your feedback.
     Do not give the complete answer but provide guidance.
     Set passed to true only if the attempt demonstrates correct understanding; otherwise false.

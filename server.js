@@ -179,7 +179,10 @@ function createTutorMessage(mode, message, subject, level) {
   if (mode === "review_attempt") {
     finalMessage = `[SYSTEM: This is a compulsory assessment of the student's submitted work.
     Assess the attempt against the current lesson step.
-    Do not give the complete answer.
+    Reject the attempt if it shows a misunderstanding of the lesson step.
+    Reject any AI-generated or copied content that does not demonstrate the student's own understanding.
+    And be very polite and encouraging in your feedback.
+    Do not give the complete answer but provide guidance.
     Set passed to true only if the attempt demonstrates correct understanding; otherwise false.
     Give concise student-facing feedback in feedback.
     Student attempt: "${message}"]`;
@@ -552,6 +555,7 @@ app.post('/drill', async (req, res) => {
   - Each question must test actual knowledge, application, or reasoning about the lesson step.
   - Each question must have exactly 4 distinct, plausible options.
   - The answer must exactly match one option.
+  - If the student hurridly answer the question correctly, they should demonstrate understanding of the lesson step.
   - NEVER use "Yes", "No", "True", "False", or other generic agreement options.
   - NEVER use "not applicable", "none of the above", or "all of the above".
   - Do not ask about whether the student reviewed or completed the lesson.

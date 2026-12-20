@@ -1,79 +1,48 @@
 /* ==========================================================================
-   LANDING PAGE MOBILE OPTIMIZATION (FIXED)
+   StudyGuide - styles.css
+
+   Later rules win, so the file is ordered on purpose:
+   Part A foundation -> Part B responsive/print -> Part C page refinements.
+
+   Contents:
+
+   PART A - FOUNDATION
+     1. DESIGN TOKENS
+     2. RESET & BASE
+     3. APP SHELL & SIDEBAR
+     4. SHARED COMPONENTS
+     5. DASHBOARD (home page)
+     6. MY LESSONS (roadmap page)
+     7. CHAT (AI Tutor & Review pages)
+     8. VIDEO LESSONS
+     9. HELP PAGE
+
+   PART B - RESPONSIVE & PRINT
+     10. RESPONSIVE BREAKPOINTS
+     11. PRINT
+
+   PART C - PAGE REFINEMENTS
+     12. DRILL MODAL (refinements)
+     13. VIDEO PAGE (cinematic dark look)
+     14. REVIEW PAGE (green notebook look)
+     15. MY LESSONS (refinements)
+     16. HELP PAGE (refinements)
+     17. DASHBOARD (refinements)
+     18. PROGRESS BARS (animated, shared)
+     19. LANDING PAGE (mobile)
    ========================================================================== */
-
-@media (max-width: 768px) {
-  /* 1. Navbar */
-  .landing-nav { padding: 16px 20px; }
-  .landing-nav .brand { font-size: 20px !important; }
-  .landing-nav .brand svg { width: 24px !important; height: 24px !important; }
-  .landing-nav .btn { height: 40px !important; padding: 0 16px !important; font-size: 14px !important; }
-
-  /* 2. Hero Section */
-  .hero-section { padding: 50px 20px 40px; }
-  .hero-title { font-size: 38px !important; line-height: 1.15; }
-  .hero-subtitle { font-size: 16px !important; margin-bottom: 32px; }
-  .hero-actions { flex-direction: column; gap: 12px; }
-  .hero-actions .btn { width: 100%; height: 52px !important; font-size: 16px !important; }
-
-  /* 3. UI Mockup Window - THE FIX */
-  .mockup-container { margin: 20px auto 60px; padding: 0 16px; }
-  
-  /* Remove the 3D tilt */
-  .mockup-window { transform: rotateX(0) !important; border-radius: var(--radius-md); }
-  
-  /* Force the mockup body to single column and hide sidebar */
-  .mockup-body { 
-    grid-template-columns: 1fr !important; 
-    height: auto !important; 
-    min-height: 380px;
-  }
-  .mockup-sidebar { display: none !important; }
-  .mockup-content { padding: 16px !important; gap: 16px !important; }
-
-  /* Fix the 4-column stats grid (Overriding inline styles) */
-  .mockup-content > div:first-child {
-    grid-template-columns: repeat(2, 1fr) !important; 
-    gap: 8px !important;
-  }
-  .mockup-content > div:first-child > div {
-    padding: 12px !important;
-  }
-  /* Make the text inside the mockup stats smaller */
-  .mockup-content > div:first-child > div > div:first-child { font-size: 10px !important; }
-  .mockup-content > div:first-child > div > div:last-child { font-size: 18px !important; }
-
-  /* 4. Features Grid */
-  .features-section { padding: 60px 20px; }
-  .section-heading h2 { font-size: 28px !important; }
-  .section-heading p { font-size: 16px !important; }
-  .features-grid { grid-template-columns: 1fr !important; gap: 16px !important; }
-  .feature-card { padding: 24px !important; }
-
-  /* 5. Testimonials */
-  .testimonials-section { padding: 60px 20px; }
-  .testimonial-grid { grid-template-columns: 1fr !important; gap: 16px !important; }
-  .testimonial-card { padding: 24px !important; }
-
-  /* 6. Final CTA */
-  section[style*="text-align: center; padding: 100px 20px;"] { padding: 60px 20px !important; }
-  section[style*="text-align: center; padding: 100px 20px;"] h2 { font-size: 28px !important; }
-  section[style*="text-align: center; padding: 100px 20px;"] .btn { width: 100%; height: 52px !important; font-size: 16px !important; }
-}
-
-/* Extra Small Phones (iPhone SE) */
-@media (max-width: 300px) {
-  .hero-title { font-size: 20px !important; }
-  /* Drop the mockup stats to 1 column on very small screens */
-  .mockup-content > div:first-child { grid-template-columns: 1fr !important; }
-}
-
 
 /* ==========================================================================
-   StudyGuide — Modern Premium Design System (Reduced Dashboard)
+   PART A - FOUNDATION
    ========================================================================== */
 
-/* ---------- 1. LIGHT MODE (Default) ---------- */
+/* ==========================================================================
+   1. DESIGN TOKENS
+   Colours, radius, shadows and sizes used everywhere. Dark mode overrides sit right below.
+   ========================================================================== */
+
+/* ---------- Light mode (default) ---------- */
+
 :root {
   color-scheme: light;
   --font-sans: "Manrope", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -134,7 +103,8 @@
   --sidebar-width: 260px;
 }
 
-/* ---------- 2. DARK MODE OVERRIDES ---------- */
+/* ---------- Dark mode ---------- */
+
 [data-theme="dark"] {
   color-scheme: dark;
   
@@ -178,7 +148,11 @@
   --shadow-3: 0 10px 15px -3px rgb(0 0 0 / 0.5), 0 4px 6px -4px rgb(0 0 0 / 0.5);
 }
 
-/* ---------- 3. RESET & BASE ---------- */
+/* ==========================================================================
+   2. RESET & BASE
+   Element defaults, global overflow and min-width guards.
+   ========================================================================== */
+
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body {
@@ -200,28 +174,30 @@ button:disabled { cursor: not-allowed; opacity: 0.6; transform: none !important;
 a { color: inherit; text-decoration: none; }
 img, svg { display: block; max-width: 100%; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
-
 .page-title, .dashboard-welcome h1, .help-heading h1, .video-heading h1, .roadmap-heading h1 {
   background: none !important;
   -webkit-text-fill-color: initial !important;
   color: var(--ink) !important;
 }
+html, body { width: 100%; max-width: 100%; overflow-x: hidden; }
+img, svg, video, canvas { max-width: 100%; }
+.app { width: 100%; min-width: 0; }
+.main-content, .home-dashboard, .dashboard-panel, .card, .chat-container, .roadmap-layout, .dashboard-grid { min-width: 0; }
 
-/* ---------- 4. THEME TOGGLE BUTTON ---------- */
-.theme-toggle { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); transition: all 0.2s; box-shadow: var(--shadow-1); }
-.theme-toggle:hover { background: var(--surface-soft); transform: scale(1.05); }
-.theme-toggle .sun-icon { display: none; width: 20px; height: 20px; }
-.theme-toggle .moon-icon { display: block; width: 20px; height: 20px; }
-[data-theme="dark"] .theme-toggle .sun-icon { display: block; color: var(--accent-gold); }
-[data-theme="dark"] .theme-toggle .moon-icon { display: none; }
+/* ==========================================================================
+   3. APP SHELL & SIDEBAR
+   Page layout and the left navigation (becomes a top bar on mobile).
+   ========================================================================== */
 
-/* ---------- 5. APP SHELL ---------- */
+/* ---------- App shell ---------- */
+
 .app { min-height: 100vh; }
 .main-content { width: calc(100% - var(--sidebar-width)); max-width: 1400px; min-height: 100vh; margin-left: var(--sidebar-width); padding: clamp(24px, 4vw, 48px); transition: width 0.2s ease, margin 0.2s ease; }
 .page-title { margin: 0; font-size: clamp(28px, 3vw, 40px); font-weight: 800; }
 .page-subtitle { margin: 10px 0 0; max-width: 65ch; color: var(--muted); font-size: 16px; }
 
-/* ---------- 6. SIDEBAR ---------- */
+/* ---------- Sidebar ---------- */
+
 .sidebar { position: fixed; z-index: 60; inset: 0 auto 0 0; display: flex; flex-direction: column; width: var(--sidebar-width); padding: 32px 20px; background: var(--sidebar-bg); border-right: 1px solid var(--sidebar-line); transition: width 0.2s ease, transform 0.25s ease; }
 .brand { display: flex; align-items: center; gap: 12px; margin: 0 12px 48px; color: #ffffff; font-size: 22px; font-weight: 800; letter-spacing: -0.03em; white-space: nowrap; }
 .brand-mark { width: 30px; height: 30px; flex: 0 0 auto; color: var(--sidebar-text); }
@@ -233,14 +209,30 @@ img, svg { display: block; max-width: 100%; }
 .nav-item.active { background: var(--sidebar-active-bg); color: var(--sidebar-active); box-shadow: inset 4px 0 0 var(--primary); }
 .mobile-nav-toggle { display: none; }
 
-/* ---------- 7. BUTTONS ---------- */
+/* ==========================================================================
+   4. SHARED COMPONENTS
+   Theme toggle, buttons, form fields, surfaces, toasts, loading overlay.
+   ========================================================================== */
+
+/* ---------- Theme toggle ---------- */
+
+.theme-toggle { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); transition: all 0.2s; box-shadow: var(--shadow-1); }
+.theme-toggle:hover { background: var(--surface-soft); transform: scale(1.05); }
+.theme-toggle .sun-icon { display: none; width: 20px; height: 20px; }
+.theme-toggle .moon-icon { display: block; width: 20px; height: 20px; }
+[data-theme="dark"] .theme-toggle .sun-icon { display: block; color: var(--accent-gold); }
+[data-theme="dark"] .theme-toggle .moon-icon { display: none; }
+
+/* ---------- Buttons ---------- */
+
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 24px; border: 1px solid transparent; border-radius: var(--radius-pill); font-size: 15px; font-weight: 700; white-space: nowrap; transition: all 0.2s ease; }
 .btn-primary { color: #ffffff; background: var(--primary); border-color: var(--primary); box-shadow: 0 4px 14px rgba(79, 70, 229, 0.2); }
 .btn-primary:hover { background: var(--primary-hover); transform: translateY(-2px); box-shadow: 0 6px 20px rgba(79, 70, 229, 0.3); }
 .btn-outline { color: var(--ink); border-color: var(--line-strong); background: var(--surface); }
 .btn-outline:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); transform: translateY(-2px); }
 
-/* ---------- 8. FORMS & INPUTS ---------- */
+/* ---------- Forms & inputs ---------- */
+
 .field { min-width: 0; margin-bottom: 20px; }
 .field label { display: block; margin-bottom: 8px; color: var(--ink); font-size: 14px; font-weight: 700; }
 .field input, .field select, .course-search-input, .dashboard-search input, textarea, .chat-input { width: 100%; min-height: 48px; padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font-size: 15px; transition: all 0.2s ease; }
@@ -248,7 +240,8 @@ img, svg { display: block; max-width: 100%; }
 .field input::placeholder, textarea::placeholder, .chat-input::placeholder { color: var(--faint); }
 textarea { resize: vertical; }
 
-/* ---------- 9. GENERIC SURFACES ---------- */
+/* ---------- Generic surfaces ---------- */
+
 .card, .resources-card, .chat-container, .dashboard-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-xl); box-shadow: var(--shadow-1); transition: all 0.3s ease; }
 .card { padding: clamp(24px, 3vw, 32px); }
 .status-message { min-height: 20px; margin-top: 8px; color: var(--muted); font-size: 14px; font-weight: 500; }
@@ -256,7 +249,8 @@ textarea { resize: vertical; }
 .status-message.pending { color: var(--primary); }
 .status-message.success { color: var(--success); }
 
-/* ---------- 10. TOAST NOTIFICATIONS ---------- */
+/* ---------- Toast notifications ---------- */
+
 #toast-container { position: fixed; bottom: 32px; right: 32px; z-index: 9999; display: flex; flex-direction: column; gap: 12px; pointer-events: none; }
 .toast { display: flex; align-items: center; gap: 12px; padding: 16px 24px; background: var(--ink); color: var(--surface); border-radius: var(--radius-md); box-shadow: var(--shadow-3); font-size: 15px; font-weight: 600; opacity: 0; transform: translateY(20px); animation: toast-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; pointer-events: auto; }
 .toast.toast-success { background: var(--success); color: #ffffff; }
@@ -266,7 +260,8 @@ textarea { resize: vertical; }
 @keyframes toast-in { to { opacity: 1; transform: translateY(0); } }
 @keyframes toast-out { to { opacity: 0; transform: translateY(20px); } }
 
-/* ---------- 11. LOADING OVERLAY ---------- */
+/* ---------- Loading overlay ---------- */
+
 .loading-overlay { position: fixed; inset: 0; z-index: 9998; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(248, 250, 252, 0.8); backdrop-filter: blur(8px); opacity: 0; pointer-events: none; transition: opacity 0.3s; }
 [data-theme="dark"] .loading-overlay { background: rgba(9, 9, 11, 0.8); }
 .loading-overlay.is-active { opacity: 1; pointer-events: auto; }
@@ -275,8 +270,10 @@ textarea { resize: vertical; }
 @keyframes spin { 100% { transform: rotate(360deg); } }
 
 /* ==========================================================================
-   DASHBOARD
+   5. DASHBOARD (home page)
+   Top bar, welcome, stat cards, current lesson, lesson builder, saved lessons.
    ========================================================================== */
+
 .home-dashboard { max-width: 1400px; }
 .dashboard-topbar { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 40px; }
 .dashboard-search { display: flex; align-items: center; gap: 12px; width: min(480px, 55%); padding-left: 20px; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface); color: var(--muted); transition: all 0.2s; }
@@ -386,8 +383,12 @@ textarea { resize: vertical; }
 .saved-course-open { color: var(--primary) !important; border-color: var(--primary) !important; }
 
 /* ==========================================================================
-   ROADMAP
+   6. MY LESSONS (roadmap page)
+   Roadmap heading, step list, resources panel and the drill modal base.
    ========================================================================== */
+
+/* ---------- Roadmap ---------- */
+
 .roadmap-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 32px; margin-bottom: 32px; }
 .roadmap-heading-text { flex: 1; min-width: 300px; }
 .roadmap-context { display: inline-block; margin: 0 0 16px; padding: 6px 14px; border-radius: var(--radius-pill); border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 700; }
@@ -427,15 +428,20 @@ textarea { resize: vertical; }
 .youtube-search-controls .btn { min-height: 44px; padding: 0 20px; font-size: 14px; }
 .youtube-search-form > p { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
 
-/* Drill Modal */
+/* ---------- Drill modal (base) ---------- */
+
 #drill-modal { position: fixed; z-index: 100; inset: 0; display: none; align-items: center; justify-content: center; overflow-y: auto; padding: 24px; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(8px); }
 .modal-content { width: min(700px, 100%); max-height: 90vh; overflow-y: auto; padding: 40px; border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-3); }
 #drill-result.drill-result-success { padding: 20px; border: 1px solid var(--success); border-radius: var(--radius-md); background: var(--success-soft); color: var(--success); font-weight: 700; }
 
 /* ==========================================================================
-   CHAT INTERFACE (Tutor & Review)
+   7. CHAT (AI Tutor & Review pages)
+   Chat layout, messages, input area, markdown content, desktop tweaks.
    ========================================================================== */
-.chat-container { position: relative; display: flex; width: 100%; height: calc(100vh - 32px); min-height: 400px; margin: 0 auto; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-3); }   
+
+/* ---------- Chat interface ---------- */
+
+.chat-container { position: relative; display: flex; width: 100%; height: calc(100vh - 32px); min-height: 400px; margin: 0 auto; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-3); }
 .chat-header { display: flex; align-items: center; gap: 16px; min-height: 80px; padding: 16px 24px; border-bottom: 1px solid var(--line); background: var(--surface); }
 .chat-header-copy { min-width: 0; flex: 1; }
 .chat-avatar { display: grid; width: 48px; height: 48px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: var(--primary-soft); color: var(--primary); border: 2px solid var(--primary); }
@@ -497,9 +503,45 @@ textarea { resize: vertical; }
 .review-back { min-height: 44px; padding: 0 20px; border-radius: var(--radius-pill); font-size: 14px; font-weight: 700; }
 .review-continue { align-self: flex-start; min-height: 44px; margin-top: 12px; padding: 0 24px; border-radius: var(--radius-pill); font-size: 14px; font-weight: 700; }
 
+/* ---------- Markdown content ---------- */
+
+.markdown-body, .markdown-body * { color: var(--ink-soft) !important; }
+.markdown-body strong { color: var(--ink) !important; font-weight: 800; }
+.markdown-body pre { background-color: var(--surface-soft) !important; border: 1px solid var(--line) !important; padding: 16px !important; border-radius: var(--radius-md) !important; overflow-x: auto !important; }
+.markdown-body pre code { background-color: transparent !important; padding: 0 !important; border: none !important; }
+.markdown-body code { background-color: var(--surface-soft) !important; padding: 4px 8px !important; border-radius: var(--radius-sm) !important; font-family: monospace !important; }
+.markdown-body table { width: 100% !important; border-collapse: collapse !important; margin: 16px 0 !important; border-radius: var(--radius-md); overflow: hidden; }
+.markdown-body th, .markdown-body td { border: 1px solid var(--line) !important; padding: 12px 16px !important; }
+.markdown-body th { background-color: var(--surface-soft) !important; color: var(--ink) !important; font-weight: 700 !important; text-align: left; }
+.markdown-body blockquote { border-left: 4px solid var(--primary); padding-left: 16px; margin: 16px 0; color: var(--muted); font-style: italic; background: var(--surface-soft); padding: 12px 16px; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+
+/* ---------- Desktop chat layout (901px and up) ---------- */
+
+@media (min-width: 901px) {
+  .main-content:has(.chat-container) { padding: 16px; }
+}
+@media (min-width: 901px) {
+  .chat-header { min-height: 56px; padding: 8px 20px; }
+  .chat-avatar { width: 40px; height: 40px; }
+  .chat-log { padding: 20px; gap: 16px; }
+  .chat-input-area { padding: 10px 20px 12px; }
+  .chat-suggestions { margin-bottom: 8px; }
+  .chat-actions { margin-bottom: 8px; }
+  .chat-form { padding: 4px 4px 4px 16px; }
+}
+
+@media (min-width: 901px) {
+  .main-content:has(.chat-container) { padding: 0; max-width: none; }
+  .chat-container { height: 100vh; max-height: none; border-radius: 0; border-width: 0; }
+}
+
 /* ==========================================================================
-   VIDEO LESSONS
+   8. VIDEO LESSONS
+   Search form, player, video grid and in-chat video cards.
    ========================================================================== */
+
+/* ---------- Video page ---------- */
+
 .video-page { max-width: 1300px; }
 .video-heading { margin-bottom: 32px; }
 .video-search-panel, .video-player-panel { padding: clamp(24px, 4vw, 32px); border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-1); }
@@ -537,9 +579,20 @@ textarea { resize: vertical; }
 .chat-video-card img { width: 120px; flex: 0 0 120px; height: auto; border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
 .chat-video-card .video-card-copy { justify-content: center; padding: 12px; }
 
+/* ---------- Wide screens (1100px and up) ---------- */
+
+@media (min-width: 1100px) {
+  .video-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .video-player-panel { max-width: 1050px; margin-left: auto; margin-right: auto; }
+  .video-search-form .field input,
+  .video-search-form .field select { height: 30px; }
+}
+
 /* ==========================================================================
-   HELP PAGE
+   9. HELP PAGE
+   Quick-start steps, tool cards and tips.
    ========================================================================== */
+
 .help-page { max-width: 1280px; }
 .help-heading { margin-bottom: 40px; }
 .help-quickstart { margin-bottom: 32px; padding: clamp(24px, 4vw, 40px); }
@@ -561,18 +614,19 @@ textarea { resize: vertical; }
 .help-tip ul { display: grid; gap: 12px; margin: 16px 0 0; padding-left: 24px; }
 
 /* ==========================================================================
-   RESPONSIVE
+   PART B - RESPONSIVE & PRINT
+   Kept BEFORE Part C on purpose: later rules win, so a few Part C refinements deliberately override these breakpoints.
    ========================================================================== */
-html, body { width: 100%; max-width: 100%; overflow-x: hidden; }
-img, svg, video, canvas { max-width: 100%; }
-.app { width: 100%; min-width: 0; }
-.main-content, .home-dashboard, .dashboard-panel, .card, .chat-container, .roadmap-layout, .dashboard-grid { min-width: 0; }
+
+/* ==========================================================================
+   10. RESPONSIVE BREAKPOINTS
+   Tablet and phone rules for the whole app.
+   ========================================================================== */
 
 @media (max-width: 1200px) {
   .lesson-builder-fields { grid-template-columns: 1fr 1fr; }
   .lesson-builder-fields .lesson-topic-field { grid-column: 1 / -1; }
 }
-
 @media (max-width: 900px) {
   :root { --sidebar-width: 0px; }
   
@@ -650,7 +704,6 @@ img, svg, video, canvas { max-width: 100%; }
   #step-actions { flex-direction: column; }
   #step-actions .btn { width: 100%; flex: auto !important; }
 }
-
 @media (max-width: 600px) {
   .main-content { padding: 100px 16px 32px; }
   .dashboard-topbar { flex-direction: column-reverse; align-items: stretch; gap: 16px; }
@@ -682,13 +735,15 @@ img, svg, video, canvas { max-width: 100%; }
   .video-search-footer { flex-direction: column; align-items: flex-start; gap: 12px; }
   .video-player-copy { flex-direction: column; gap: 12px; }
 }
-
 @media (max-width: 360px) {
   .profile-copy small { display: none; }
   .brand { margin-left: 52px; font-size: 20px; }
 }
 
-/* Print */
+/* ==========================================================================
+   11. PRINT
+   ========================================================================== */
+
 @media print {
   .sidebar, .btn, #step-actions, .resources-card, .theme-toggle { display: none !important; }
   .main-content { width: 100%; margin: 0; padding: 0; }
@@ -696,40 +751,16 @@ img, svg, video, canvas { max-width: 100%; }
   .step-item, .roadmap-progress-card { break-inside: avoid; box-shadow: none; border-color: #cccccc; }
 }
 
-/* Markdown Text Fix */
-.markdown-body, .markdown-body * { color: var(--ink-soft) !important; }
-.markdown-body strong { color: var(--ink) !important; font-weight: 800; }
-.markdown-body pre { background-color: var(--surface-soft) !important; border: 1px solid var(--line) !important; padding: 16px !important; border-radius: var(--radius-md) !important; overflow-x: auto !important; }
-.markdown-body pre code { background-color: transparent !important; padding: 0 !important; border: none !important; }
-.markdown-body code { background-color: var(--surface-soft) !important; padding: 4px 8px !important; border-radius: var(--radius-sm) !important; font-family: monospace !important; }
-.markdown-body table { width: 100% !important; border-collapse: collapse !important; margin: 16px 0 !important; border-radius: var(--radius-md); overflow: hidden; }
-.markdown-body th, .markdown-body td { border: 1px solid var(--line) !important; padding: 12px 16px !important; }
-.markdown-body th { background-color: var(--surface-soft) !important; color: var(--ink) !important; font-weight: 700 !important; text-align: left; }
-.markdown-body blockquote { border-left: 4px solid var(--primary); padding-left: 16px; margin: 16px 0; color: var(--muted); font-style: italic; background: var(--surface-soft); padding: 12px 16px; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
-@media (min-width: 901px) {
-  .main-content:has(.chat-container) { padding: 16px; }
-}
-@media (min-width: 901px) {
-  .chat-header { min-height: 56px; padding: 8px 20px; }
-  .chat-avatar { width: 40px; height: 40px; }
-  .chat-log { padding: 20px; gap: 16px; }
-  .chat-input-area { padding: 10px 20px 12px; }
-  .chat-suggestions { margin-bottom: 8px; }
-  .chat-actions { margin-bottom: 8px; }
-  .chat-form { padding: 4px 4px 4px 16px; }
-}
+/* ==========================================================================
+   PART C - PAGE REFINEMENTS
+   Each section refines the matching page above and carries its own media queries. Keep this part after Part B.
+   ========================================================================== */
 
-@media (min-width: 901px) {
-  .main-content:has(.chat-container) { padding: 0; max-width: none; }
-  .chat-container { height: 100vh; max-height: none; border-radius: 0; border-width: 0; }
-}
-@media (min-width: 1100px) {
-  .video-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-  .video-player-panel { max-width: 1050px; margin-left: auto; margin-right: auto; }
-  .video-search-form .field input,
-  .video-search-form .field select { height: 30px; }
-}
-/* ---------- DRILL MODAL ---------- */
+/* ==========================================================================
+   12. DRILL MODAL (refinements)
+   Knowledge-check popup: loading bar, question cards, answer options.
+   ========================================================================== */
+
 .modal-content { width: min(640px, 100%); padding: 32px; animation: modal-in 0.25s ease; }
 .modal-content::before { content: ""; display: block; position: sticky; top: -32px; z-index: 2; height: 4px; margin: -32px -32px 28px; background: var(--primary); }
 .modal-content:not(:has(#drill-questions :is(input, textarea)))::before {
@@ -755,11 +786,10 @@ img, svg, video, canvas { max-width: 100%; }
 @keyframes drill-loading { from { background-position: -70% 0; } to { background-position: 170% 0; } }
 @keyframes modal-in { from { opacity: 0; transform: translateY(16px); } }
 
-@keyframes modal-in { from { opacity: 0; transform: translateY(16px); } }
+/* ==========================================================================
+   13. VIDEO PAGE (cinematic dark look)
+   ========================================================================== */
 
-#roadmap-empty .page-subtitle { margin: 12px auto 28px; }
-
-/* ---------- CINEMATIC VIDEO PAGE ---------- */
 body:has(.video-page) {
   color-scheme: dark;
   --bg: #07070d; --surface: #12121c; --surface-soft: #1c1c2a; --surface-sunken: #1c1c2a;
@@ -787,7 +817,10 @@ body:has(.video-page) {
 .video-page .video-card:hover::after { opacity: 1; }
 .video-page .video-card.active { border-color: var(--primary); box-shadow: 0 0 24px rgba(129, 140, 248, 0.6); }
 
-/* ---------- REVIEW PAGE ---------- */
+/* ==========================================================================
+   14. REVIEW PAGE (green notebook look)
+   ========================================================================== */
+
 body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --primary-soft: rgba(116, 28, 108, 0.14); }
 
 [data-page="review"] .chat-header { background: linear-gradient(135deg, #24760f, #1a721a); border: 0; }
@@ -807,35 +840,14 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
 [data-page="review"] .chat-form { border-radius: var(--radius-md); border-style: dashed; }
 [data-page="review"] .btn-send { border-radius: var(--radius-sm); box-shadow: none; }
 
-/* ---------- MY LESSONS (ROADMAP) ---------- */
+/* ==========================================================================
+   15. MY LESSONS (refinements)
+   Heading card, textbook icon, timeline steps, resources, animated connector lines.
+   ========================================================================== */
+
 .roadmap-heading { padding: 28px 32px; border: 1px solid var(--line); border-radius: var(--radius-xl); background: linear-gradient(135deg, var(--primary-soft), var(--surface) 70%); box-shadow: var(--shadow-2); align-items: center; }
 .roadmap-context { border-color: var(--primary); color: var(--primary); background: var(--surface); text-transform: uppercase; letter-spacing: 0.06em; font-size: 12px; }
 .roadmap-progress-card { background: var(--surface); box-shadow: var(--shadow-2); border-top: 4px solid var(--primary); }
-/* Blue line keeps loading */
-.roadmap-progress-track span {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(90deg, var(--primary), #a78bfa, var(--primary));
-  background-size: 200% 100%;
-  animation: loadFlow 1.8s linear infinite;
-}
-.roadmap-progress-track span::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  width: 40%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent);
-  animation: loadSweep 1.4s ease-in-out infinite;
-}
-@keyframes loadFlow {
-  from { background-position: 0% 0; }
-  to   { background-position: -200% 0; }
-}
-@keyframes loadSweep {
-  from { transform: translateX(-120%); }
-  to   { transform: translateX(300%); }
-}
-
 /* 3-textbook icon */
 .roadmap-heading { display: flex; }
 .roadmap-heading::before {
@@ -872,59 +884,6 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
   .step-item::after { display: none; }
   .roadmap-heading { padding: 20px; }
 }
-
-/* Blue progress bar: always loading */
-.roadmap-progress-track span {
-  position: relative !important;
-  overflow: hidden !important;
-  min-width: 12% !important;
-  background: linear-gradient(90deg, var(--primary), #a78bfa, var(--primary)) !important;
-  background-size: 200% 100% !important;
-  animation: loadFlow 1.8s linear infinite !important;
-}
-.roadmap-progress-track span::after {
-  content: "";
-  position: absolute;
-  top: 0; bottom: 0; left: 0;
-  width: 40%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.6), transparent);
-  animation: loadSweep 1.4s ease-in-out infinite;
-}
-@keyframes loadFlow {
-  from { background-position: 0% 0; }
-  to   { background-position: -200% 0; }
-}
-@keyframes loadSweep {
-  from { transform: translateX(-120%); }
-  to   { transform: translateX(300%); }
-}
-
-@keyframes lineDown {
-  from { background-position: 0 0; }
-  to   { background-position: 0 -300%; }
-}
-
-/* Progress track: bright block always moving */
-.roadmap-progress-track {
-  position: relative !important;
-  overflow: hidden !important;
-}
-.roadmap-progress-track::after {
-  content: "";
-  position: absolute;
-  top: 0; bottom: 0; left: 0;
-  width: 35%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, transparent, #fff, transparent);
-  opacity: 0.7;
-  animation: trackSweep 1.2s linear infinite;
-  pointer-events: none;
-}
-@keyframes trackSweep {
-  from { transform: translateX(-100%); }
-  to   { transform: translateX(300%); }
-}
-
 /* Timeline connector: moving dashes */
 .step-item:not(:last-child)::after {
   background: repeating-linear-gradient(
@@ -958,8 +917,13 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
   from { background-position: 0 -40px; }
   to   { background-position: 0 140px; }
 }
+#roadmap-empty .page-subtitle { margin: 12px auto 28px; }
 
-/* ===== HELP PAGE: EASY ON THE EYES ===== */
+/* ==========================================================================
+   16. HELP PAGE (refinements)
+   Softer cards, heading icon, tablet and phone tweaks.
+   ========================================================================== */
+
 .help-page { max-width: 1100px; }
 
 .help-heading { margin-bottom: 36px; }
@@ -1067,8 +1031,11 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
   .help-heading { padding-left: 0; padding-top: 80px; }
 }
 
+/* ==========================================================================
+   17. DASHBOARD (refinements)
+   Softer cards, stat cards on one row, study shortcuts, hidden-card fix.
+   ========================================================================== */
 
-/* ===== DASHBOARD: EASY ON THE EYES ===== */
 .home-dashboard { max-width: 1240px; }
 
 /* Shared soft card look */
@@ -1134,14 +1101,6 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
   background: linear-gradient(135deg, var(--primary), #a78bfa);
 }
 .course-percent { background: var(--surface); border: 1px solid var(--line); }
-
-/* Softer progress bars */
-.progress-track, .roadmap-progress-track,
-.saved-course-progress, .dashboard-progress-track { height: 10px; }
-.progress-fill, .saved-course-progress span, .dashboard-progress-track span {
-  background: linear-gradient(90deg, var(--primary), #a78bfa);
-}
-
 /* Empty states */
 .empty-course-card, .dashboard-empty-state, .course-library-empty {
   border: 2px dashed var(--line-strong);
@@ -1199,7 +1158,6 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
   .lesson-builder-fields { grid-template-columns: 1fr; }
   .saved-course-list { grid-template-columns: 1fr; }
 }
-
 /* Fit all 5 stat cards on one row */
 .dashboard-stats {
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)) !important;
@@ -1221,6 +1179,90 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
   color: var(--ink-soft);
 }
 .stat-card small { line-height: 1.4; }
+/* Study Shortcuts stays at the top and doesn't follow the scroll */
+.dashboard-grid { align-items: start; }
+.study-actions-panel {
+  position: static;
+  align-self: start;
+  height: auto;
+}
+/* Fix: hidden cards were still showing */
+.active-course-card[hidden],
+.empty-course-card[hidden] { display: none !important; }
+
+/* ==========================================================================
+   18. PROGRESS BARS (animated, shared)
+   Used by the dashboard, saved lessons and the roadmap.
+   ========================================================================== */
+
+/* Blue line keeps loading */
+.roadmap-progress-track span {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(90deg, var(--primary), #a78bfa, var(--primary));
+  background-size: 200% 100%;
+  animation: loadFlow 1.8s linear infinite;
+}
+.roadmap-progress-track span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent);
+  animation: loadSweep 1.4s ease-in-out infinite;
+}
+@keyframes loadFlow {
+  from { background-position: 0% 0; }
+  to   { background-position: -200% 0; }
+}
+@keyframes loadSweep {
+  from { transform: translateX(-120%); }
+  to   { transform: translateX(300%); }
+}
+/* Blue progress bar: always loading */
+.roadmap-progress-track span {
+  position: relative !important;
+  overflow: hidden !important;
+  min-width: 12% !important;
+  background: linear-gradient(90deg, var(--primary), #a78bfa, var(--primary)) !important;
+  background-size: 200% 100% !important;
+  animation: loadFlow 1.8s linear infinite !important;
+}
+.roadmap-progress-track span::after {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0; left: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.6), transparent);
+  animation: loadSweep 1.4s ease-in-out infinite;
+}
+
+/* Progress track: bright block always moving */
+.roadmap-progress-track {
+  position: relative !important;
+  overflow: hidden !important;
+}
+.roadmap-progress-track::after {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0; left: 0;
+  width: 35%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #fff, transparent);
+  opacity: 0.7;
+  animation: trackSweep 1.2s linear infinite;
+  pointer-events: none;
+}
+@keyframes trackSweep {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(300%); }
+}
+/* Softer progress bars */
+.progress-track, .roadmap-progress-track,
+.saved-course-progress, .dashboard-progress-track { height: 10px; }
+.progress-fill, .saved-course-progress span, .dashboard-progress-track span {
+  background: linear-gradient(90deg, var(--primary), #a78bfa);
+}
 /* Lesson progress bars: always loading */
 .progress-fill,
 .saved-course-progress span,
@@ -1259,17 +1301,6 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
   from { transform: translateX(-120%); }
   to   { transform: translateX(260%); }
 }
-/* Study Shortcuts stays at the top and doesn't follow the scroll */
-.dashboard-grid { align-items: start; }
-.study-actions-panel {
-  position: static;
-  align-self: start;
-  height: auto;
-}
-
-/* Fix: hidden cards were still showing */
-.active-course-card[hidden],
-.empty-course-card[hidden] { display: none !important; }
 /* Current lesson progress bar */
 .active-course-card .progress-track {
   position: relative;
@@ -1331,9 +1362,75 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
 }
 
 /* ==========================================================================
-   LANDING PAGE MOBILE OPTIMIZATION
+   19. LANDING PAGE (mobile)
+   Mobile rules for landing.html (its desktop styles are inside landing.html).
    ========================================================================== */
 
+@media (max-width: 768px) {
+  /* 1. Navbar */
+  .landing-nav { padding: 16px 20px; }
+  .landing-nav .brand { font-size: 20px !important; }
+  .landing-nav .brand svg { width: 24px !important; height: 24px !important; }
+  .landing-nav .btn { height: 40px !important; padding: 0 16px !important; font-size: 14px !important; }
+
+  /* 2. Hero Section */
+  .hero-section { padding: 50px 20px 40px; }
+  .hero-title { font-size: 38px !important; line-height: 1.15; }
+  .hero-subtitle { font-size: 16px !important; margin-bottom: 32px; }
+  .hero-actions { flex-direction: column; gap: 12px; }
+  .hero-actions .btn { width: 100%; height: 52px !important; font-size: 16px !important; }
+
+  /* 3. UI Mockup Window - THE FIX */
+  .mockup-container { margin: 20px auto 60px; padding: 0 16px; }
+  
+  /* Remove the 3D tilt */
+  .mockup-window { transform: rotateX(0) !important; border-radius: var(--radius-md); }
+  
+  /* Force the mockup body to single column and hide sidebar */
+  .mockup-body { 
+    grid-template-columns: 1fr !important; 
+    height: auto !important; 
+    min-height: 380px;
+  }
+  .mockup-sidebar { display: none !important; }
+  .mockup-content { padding: 16px !important; gap: 16px !important; }
+
+  /* Fix the 4-column stats grid (Overriding inline styles) */
+  .mockup-content > div:first-child {
+    grid-template-columns: repeat(2, 1fr) !important; 
+    gap: 8px !important;
+  }
+  .mockup-content > div:first-child > div {
+    padding: 12px !important;
+  }
+  /* Make the text inside the mockup stats smaller */
+  .mockup-content > div:first-child > div > div:first-child { font-size: 10px !important; }
+  .mockup-content > div:first-child > div > div:last-child { font-size: 18px !important; }
+
+  /* 4. Features Grid */
+  .features-section { padding: 60px 20px; }
+  .section-heading h2 { font-size: 28px !important; }
+  .section-heading p { font-size: 16px !important; }
+  .features-grid { grid-template-columns: 1fr !important; gap: 16px !important; }
+  .feature-card { padding: 24px !important; }
+
+  /* 5. Testimonials */
+  .testimonials-section { padding: 60px 20px; }
+  .testimonial-grid { grid-template-columns: 1fr !important; gap: 16px !important; }
+  .testimonial-card { padding: 24px !important; }
+
+  /* 6. Final CTA */
+  section[style*="text-align: center; padding: 100px 20px;"] { padding: 60px 20px !important; }
+  section[style*="text-align: center; padding: 100px 20px;"] h2 { font-size: 28px !important; }
+  section[style*="text-align: center; padding: 100px 20px;"] .btn { width: 100%; height: 52px !important; font-size: 16px !important; }
+}
+
+/* Extra Small Phones (iPhone SE) */
+@media (max-width: 300px) {
+  .hero-title { font-size: 20px !important; }
+  /* Drop the mockup stats to 1 column on very small screens */
+  .mockup-content > div:first-child { grid-template-columns: 1fr !important; }
+}
 @media (max-width: 768px) {
   /* 1. Navbar Adjustments */
   .landing-nav {

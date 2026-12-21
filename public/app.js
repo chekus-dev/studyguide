@@ -507,6 +507,13 @@ async function initRoadmap() {
     });
   });
 
+  // Coming straight from a passed review: open the drill automatically
+  if (state.autoDrill) {
+    state.autoDrill = false;
+    saveState();
+    if (Array.isArray(state.reviewPassed) && state.reviewPassed[state.activeStep]) $("#mark-complete-btn").click();
+  }
+
   try {
     $("#resource-list").innerHTML = "<p style='font-size:14px; color:var(--muted);'>Searching Google for links...</p>";
     const res = await fetch(`/resources?subject=${state.subject}&level=${state.level}&topic=${encodeURIComponent(state.topic)}`);
@@ -750,8 +757,10 @@ async function initReview() {
 
   const addContinueButton = (row) => {
     const continueButton = document.createElement("button"); continueButton.type = "button"; continueButton.className = "btn btn-primary review-continue"; continueButton.textContent = "Continue to Step Drill";
-    continueButton.addEventListener("click", () => window.location.assign("/roadmap")); row.append(continueButton);
+    continueButton.addEventListener("click", goToDrill); row.append(continueButton);
   };
+
+  const goToDrill = () => { state.autoDrill = true; saveState(); window.location.assign("/roadmap"); };
 
   const setBusy = (busy) => { submit.disabled = busy; voice.disabled = busy; answer.disabled = busy; };
 
@@ -790,8 +799,9 @@ async function initReview() {
       saveState();
 
       if (result.passed) {
-        const passedRow = addReviewMessage("tutor", `**Review passed.** ${result.reply}`);
+        const passedRow = addReviewMessage("tutor", `**Review passed.** ${result.reply}\n\n*Taking you to the drill...*`);
         addContinueButton(passedRow);
+        setTimeout(goToDrill, 8000);
       } else {
         addReviewMessage("tutor", `**Not passed yet.** ${result.reply}\n\nCorrect your submission and try again.`);
       }

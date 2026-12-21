@@ -288,6 +288,7 @@ function createTutorMessage(mode, message, subject, level) {
     finalMessage = `[SYSTEM: This is a compulsory assessment of the student's submitted work.
     Assess the attempt against the current lesson step.
     Reject the attempt if it shows a misunderstanding of the lesson step.
+    If the student paste back your question headng reject it too.
     Reject any AI-generated or copied content that does not demonstrate the student's own understanding at all costs.
     And watch out if the student hurridly paste the answer without working through the step.
     And be very polite and encouraging in your feedback.

@@ -564,7 +564,7 @@ textarea { resize: vertical; }
 .video-card img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; background: var(--surface-sunken); transition: opacity 0.2s; }
 .video-card:hover img { opacity: 0.9; }
 .video-card-copy { display: flex; flex-direction: column; gap: 6px; padding: 16px; }
-.video-card-copy strong { display: -webkit-box; overflow: hidden; color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.video-card-copy strong { display: -webkit-box; overflow: hidden; color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .video-card-copy small { color: var(--muted); font-size: 13px; font-weight: 600; }
 .video-card-link { flex-direction: row; align-items: center; gap: 16px; padding: 20px; text-decoration: none; }
 .video-card-link .video-card-copy { flex: 1; padding: 0; gap: 4px; }

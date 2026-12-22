@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -225,6 +226,36 @@
       font-weight: 700;
     }
 
+    /* Exam prep section */
+    .exam-promo { max-width: 1200px; margin: 0 auto; padding: 80px 20px; }
+    .exam-promo-card { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: center; padding: 56px; border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-1); position: relative; overflow: hidden; }
+    .exam-promo-card::before { content: ""; position: absolute; top: -180px; right: -180px; width: 420px; height: 420px; background: radial-gradient(circle, var(--primary-soft) 0%, transparent 65%); pointer-events: none; }
+    .exam-promo-tags { display: flex; gap: 10px; margin-bottom: 20px; }
+    .exam-promo-tag { padding: 6px 14px; border-radius: 99px; font-size: 13px; font-weight: 800; letter-spacing: .08em; background: var(--primary); color: #fff; }
+    .exam-promo-tag.alt { background: var(--primary-soft); color: var(--primary); }
+    .exam-promo h2 { font-size: clamp(28px, 4vw, 38px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; margin-bottom: 16px; }
+    .exam-promo p.lead { color: var(--muted); font-size: 17px; line-height: 1.6; margin-bottom: 28px; max-width: 520px; }
+    .exam-points { list-style: none; display: grid; gap: 14px; position: relative; }
+    .exam-points li { display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg); }
+    .exam-points .tick { flex: 0 0 28px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--success-soft); color: var(--success); }
+    .exam-points .tick svg { width: 16px; height: 16px; }
+    .exam-points strong { display: block; font-size: 15px; color: var(--ink); margin-bottom: 2px; }
+    .exam-points span { font-size: 14px; color: var(--muted); line-height: 1.5; }
+    .exam-subjects { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 28px; }
+    .exam-subjects span { padding: 6px 12px; border: 1px solid var(--line); border-radius: 99px; font-size: 13px; color: var(--ink-soft); background: var(--bg); }
+
+    /* About */
+    .about-section { max-width: 1100px; margin: 0 auto; padding: 80px 20px 20px; scroll-margin-top: 20px; }
+    .about-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 48px; align-items: start; }
+    .about-text h2 { font-size: clamp(28px, 4vw, 36px); font-weight: 800; letter-spacing: -0.03em; margin-bottom: 20px; }
+    .about-text p { color: var(--muted); font-size: 16px; line-height: 1.75; margin-bottom: 16px; }
+    .about-text p strong { color: var(--ink); }
+    .about-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .about-fact { padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-1); }
+    .about-fact b { display: block; font-size: 18px; color: var(--ink); margin-bottom: 4px; }
+    .about-fact span { font-size: 13px; color: var(--muted); line-height: 1.5; }
+    .about-note { margin-top: 8px; padding: 14px 16px; border-left: 3px solid var(--primary); background: var(--primary-soft); border-radius: 0 10px 10px 0; font-size: 13px; color: var(--ink-soft); line-height: 1.55; }
+
     /* Footer */
     .footer {
       text-align: center;
@@ -237,6 +268,8 @@
       .mockup-body { grid-template-columns: 1fr; }
       .mockup-sidebar { display: none; }
       .hero-section { padding-top: 40px; }
+      .exam-promo-card { grid-template-columns: 1fr; padding: 32px 24px; gap: 32px; }
+      .about-grid { grid-template-columns: 1fr; gap: 32px; }
     }
   </style>
 </head>
@@ -249,6 +282,7 @@
       <span>StudyGuide</span>
     </a>
     <div style="display: flex; gap: 16px; align-items: center;">
+      <a href="#about" style="color: var(--ink-soft); font-weight: 600; font-size: 15px; text-decoration: none;">About</a>
       <button id="theme-toggle" class="theme-toggle" aria-label="Toggle dark mode" style="width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center;">
         <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
         <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px; display: none;"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
@@ -263,6 +297,7 @@
     <div style="display: inline-block; padding: 8px 16px; background: var(--primary-soft); color: var(--primary); border-radius: 99px; font-weight: 700; font-size: 14px; margin-bottom: 24px;">
       ✨ Your 24/7 AI Study Partner
     </div>
+    <div style="margin: -8px 0 24px;"><a href="/exam" style="color: var(--primary); font-weight: 700; font-size: 15px; text-decoration: underline;">New: free WAEC &amp; NECO practice</a></div>
     <h1 class="hero-title">Stop studying harder.<br>Start studying <span>smarter.</span></h1>
     <p class="hero-subtitle">StudyGuide turns your syllabus into a personalized, step-by-step learning path. Get instant feedback, expert explanations, and practice drills—all powered by AI.</p>
     <div class="hero-actions">
@@ -289,6 +324,7 @@
             <div style="height: 36px; border-radius: 8px; display: flex; align-items: center; padding: 0 12px; color: var(--sidebar-text); font-size: 14px;">My Lessons</div>
             <div style="height: 36px; border-radius: 8px; display: flex; align-items: center; padding: 0 12px; color: var(--sidebar-text); font-size: 14px;">AI Tutor</div>
             <div style="height: 36px; border-radius: 8px; display: flex; align-items: center; padding: 0 12px; color: var(--sidebar-text); font-size: 14px;">Video Lessons</div>
+            <div style="height: 36px; border-radius: 8px; display: flex; align-items: center; padding: 0 12px; color: var(--sidebar-text); font-size: 14px;">Exam Practice</div>
             <div style="height: 36px; border-radius: 8px; display: flex; align-items: center; padding: 0 12px; color: var(--sidebar-text); font-size: 14px;">Review Work</div>
           </div>
         </div>
@@ -330,7 +366,7 @@
   <section id="features" class="features-section">
     <div class="section-heading">
       <h2>Everything you need to ace your exams</h2>
-      <p>We built StudyGuide not to replace  textbooks, StudyGuide is an interactive learning.</p>
+      <p>StudyGuide doesn't replace your textbooks. It turns them into an interactive way to learn.</p>
     </div>
     
     <div class="features-grid">
@@ -375,6 +411,14 @@
       </article>
 
       <article class="feature-card">
+        <div class="feature-icon stat-blue">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 3.5h6v3H9z"/><path d="m9 13 2 2 4-4"/></svg>
+        </div>
+        <h3>WAEC &amp; NECO Practice</h3>
+        <p>Practise exam-style objective questions for your SSCE subjects. Your AI tutor marks the paper, explains every mistake, and gives you a score and grade. Free.</p>
+      </article>
+
+      <article class="feature-card">
         <div class="feature-icon" style="background: var(--success-soft); color: var(--success);">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
         </div>
@@ -384,11 +428,50 @@
     </div>
   </section>
 
+  <!-- About -->
+  <section id="about" class="about-section">
+    <div class="about-grid">
+      <div class="about-text">
+        <h2>About StudyGuide</h2>
+        <p><strong>StudyGuide is an AI study partner for JSS and SSS students.</strong> You tell it the subject, your class and the topic, and it builds a clear step-by-step learning path. A tutor explains each step, you prove you understood it in your own words, and a short drill unlocks the next one.</p>
+        <p>It also includes <strong>free WAEC and NECO practice</strong>. Choose your exam and subject, answer exam-style objective questions, and your AI tutor marks the paper, explains every mistake and gives you a score and a WAEC-style grade from A1 to F9. Then you can retake the paper or start a new one.</p>
+        <p>We built it so students can learn at their own pace, any time, and know what to work on next.</p>
+        <div class="about-note">Practice questions and marking are generated by AI for revision. They are not official WAEC or NECO material, and StudyGuide is not affiliated with either examination body. Always check important facts against your textbooks and teachers.</div>
+      </div>
+      <div class="about-facts">
+        <div class="about-fact"><b>JSS &amp; SSS</b><span>Made for secondary school students.</span></div>
+        <div class="about-fact"><b>WAEC &amp; NECO</b><span>Free exam-style practice for SSCE subjects.</span></div>
+        <div class="about-fact"><b>AI tutor</b><span>Ask questions any time, by text or voice.</span></div>
+        <div class="about-fact"><b>Free to start</b><span>No credit card required.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- WAEC / NECO -->
+  <section id="exams" class="exam-promo">
+    <div class="exam-promo-card">
+      <div style="position: relative;">
+        <div class="exam-promo-tags"><span class="exam-promo-tag">WAEC</span><span class="exam-promo-tag alt">NECO</span></div>
+        <h2>Prepare for your SSCE with real exam practice</h2>
+        <p class="lead">Sit a practice paper in the style of the WAEC and NECO objective exams, then get marked by your AI tutor. It is completely free.</p>
+        <div class="exam-subjects" aria-label="Some of the subjects covered">
+          <span>English Language</span><span>Mathematics</span><span>Biology</span><span>Chemistry</span><span>Physics</span><span>Economics</span><span>Government</span><span>+ more</span>
+        </div>
+        <a href="/exam" class="btn btn-primary" style="font-size: 17px; height: 52px; padding: 0 28px;">Try a practice paper 🚀</a>
+      </div>
+      <ul class="exam-points">
+        <li><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span><div><strong>Choose your exam and subject</strong><span>Pick WAEC or NECO, your subject, 10 or 20 questions, and an optional topic.</span></div></li>
+        <li><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span><div><strong>Marked by your tutor</strong><span>Correct answers turn green, wrong ones turn red, and every mistake is explained.</span></div></li>
+        <li><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span><div><strong>Score and WAEC-style grade</strong><span>See your percentage and a grade from A1 to F9, then retake the paper or start a new one.</span></div></li>
+      </ul>
+    </div>
+  </section>
+
   <!-- Testimonials -->
   <section class="testimonials-section">
     <div class="section-heading">
       <h2>Trusted by students</h2>
-      <p>Join thousands of JSS and SSS students improving their grades with StudyGuide.</p>
+      <p>Built to help JSS and SSS students improve their grades.</p>
     </div>
     <div class="testimonial-grid">
       <div class="testimonial-card">

@@ -42,6 +42,11 @@ An AI study companion for Nigerian secondary-school students (JSS1–SSS3). Choo
 - If the primary search finds nothing, StudyGuide retries with YouTube spelling suggestions and simpler queries, then falls back to Gemini-grounded search and, finally, direct YouTube search links.
 - Topic typos are handled automatically (e.g. "copumter" → "computer").
 
+### Exam Practice (WAEC / NECO)
+- Free. Choose exam, subject, 10 or 20 questions, and an optional topic.
+- AI-generated SSCE-style objective questions (`POST /exam-questions`); each question is validated before it is shown.
+- Submit to see your score, the correct answers and a short explanation for each question.
+
 ### Help
 - A built-in quick-start guide covering lesson creation, the learning path, and review, plus tips on writing good topics and using AI material responsibly.
 
@@ -115,6 +120,7 @@ public/
   tutor.html       AI Tutor chat
   review.html      Compulsory step review
   videos.html      Video Lessons search and player
+  exam.html        WAEC / NECO exam practice
   help.html        How-to guide
   app.js           Client-side state, rendering, and API calls
   styles.css       Application styles

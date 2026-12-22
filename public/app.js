@@ -63,7 +63,9 @@ function getSubjectLabel(subject) {
     mathematics: "Mathematics", basic_science: "Basic Science", basic_technology: "Basic Technology",
     social_studies: "Social Studies", civic_education: "Civic Education", agricultural_science: "Agricultural Science",
     business_studies: "Business Studies", biology: "Biology", chemistry: "Chemistry", physics: "Physics",
-    economics: "Economics", government: "Government", literature_in_english: "Literature in English", geography: "Geography"
+    economics: "Economics", government: "Government", literature_in_english: "Literature in English", geography: "Geography",
+    commerce: "Commerce", financial_accounting: "Financial Accounting", data_processing: "Data Processing",
+    christian_religious_studies: "Christian Religious Studies", islamic_studies: "Islamic Studies", further_mathematics: "Further Mathematics"
   };
   return subjectLabels[subject] || subject || "General Studies";
 }
@@ -160,6 +162,11 @@ function renderDashboardOverview() {
     `;
     progressList.appendChild(row);
   });
+}
+
+function renderInlineMarkdown(el, markdown) {
+  if (typeof marked !== 'undefined' && marked.parseInline) el.innerHTML = marked.parseInline(String(markdown));
+  else el.textContent = String(markdown);
 }
 
 function renderMarkdown(container, markdown) {
@@ -876,6 +883,209 @@ function initVideos() {
   });
 }
 
+function initExam() {
+  const setup = $("#exam-setup"), form = $("#exam-form"), status = $("#exam-status"), startBtn = $("#exam-start-btn");
+  const paper = $("#exam-paper"), meta = $("#exam-paper-meta"), qForm = $("#exam-questions-form");
+  const result = $("#exam-result"), retryBtn = $("#exam-retry-btn"), submitBtn = $("#exam-submit-btn"), againBtn = $("#exam-again-btn");
+  const subjectSelect = $("#exam-subject");
+  const EXAM_KEY = "study-guide-exam-prefs";
+  let questions = [];
+  let submitted = false;
+  let currentExam = { board: "WAEC", subject: "" };
+
+  try {
+    const prefs = JSON.parse(localStorage.getItem(EXAM_KEY) || "null");
+    if (prefs) {
+      if (prefs.board) $("#exam-board").value = prefs.board;
+      if (prefs.subject && [...subjectSelect.options].some((o) => o.value === prefs.subject)) subjectSelect.value = prefs.subject;
+      if (prefs.count) $("#exam-count").value = prefs.count;
+    }
+  } catch {}
+
+  const badge = $("#exam-badge"), progressText = $("#exam-progress-text"), progressBar = $("#exam-progress-bar"), timerEl = $("#exam-timer"), navEl = $("#exam-nav");
+  let timerId = null, startedAt = 0, elapsedMs = 0;
+  const fmtTime = (ms) => { const t = Math.floor(ms / 1000); return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+  const startTimer = () => { clearInterval(timerId); startedAt = Date.now(); elapsedMs = 0; timerEl.textContent = "00:00"; timerId = setInterval(() => { elapsedMs = Date.now() - startedAt; timerEl.textContent = fmtTime(elapsedMs); }, 1000); };
+  const stopTimer = () => { clearInterval(timerId); timerId = null; elapsedMs = Date.now() - startedAt; timerEl.textContent = fmtTime(elapsedMs); };
+
+  const updateProgress = () => {
+    const answered = qForm.querySelectorAll(".exam-q input:checked").length;
+    progressText.textContent = `${answered} / ${questions.length}`;
+    progressBar.style.width = `${questions.length ? (answered / questions.length) * 100 : 0}%`;
+    navEl.querySelectorAll(".exam-nav-chip").forEach((chip, i) => {
+      chip.classList.toggle("is-answered", Boolean(qForm.querySelector(`input[name="exam-q${i}"]:checked`)));
+      chip.classList.remove("is-flagged");
+    });
+  };
+
+  const resetAttempt = () => {
+    submitted = false;
+    result.hidden = true; result.className = "exam-result"; result.replaceChildren();
+    submitBtn.hidden = false; submitBtn.disabled = false; againBtn.hidden = true; retryBtn.hidden = true;
+  };
+
+  const renderPaper = () => {
+    resetAttempt();
+    qForm.replaceChildren(); navEl.replaceChildren();
+    questions.forEach((q, i) => {
+      const box = document.createElement("div"); box.className = "exam-q"; box.dataset.index = String(i); box.id = `exam-q-${i}`;
+      const head = document.createElement("div"); head.className = "exam-q-head";
+      const num = document.createElement("span"); num.className = "exam-q-num"; num.textContent = `Question ${i + 1} of ${questions.length}`;
+      head.append(num);
+      const text = document.createElement("p"); text.className = "exam-q-text"; renderInlineMarkdown(text, q.question);
+      box.append(head, text);
+      q.options.forEach((opt, j) => {
+        const label = document.createElement("label");
+        const input = document.createElement("input"); input.type = "radio"; input.name = `exam-q${i}`; input.value = opt;
+        const letter = document.createElement("span"); letter.className = "exam-opt-letter"; letter.textContent = "ABCD"[j];
+        const span = document.createElement("span"); span.className = "exam-opt-text"; renderInlineMarkdown(span, opt);
+        label.append(input, letter, span); box.append(label);
+      });
+      qForm.append(box);
+      const chip = document.createElement("button"); chip.type = "button"; chip.className = "exam-nav-chip"; chip.textContent = String(i + 1);
+      chip.setAttribute("aria-label", `Go to question ${i + 1}`);
+      chip.addEventListener("click", () => box.scrollIntoView({ behavior: "smooth", block: "center" }));
+      navEl.append(chip);
+    });
+    updateProgress();
+  };
+  qForm.addEventListener("change", () => { if (!submitted) updateProgress(); });
+
+  const gradeFor = (p) => p >= 75 ? ["A1", "Excellent"] : p >= 70 ? ["B2", "Very good"] : p >= 65 ? ["B3", "Good"] : p >= 60 ? ["C4", "Credit"] : p >= 55 ? ["C5", "Credit"] : p >= 50 ? ["C6", "Credit"] : p >= 45 ? ["D7", "Pass"] : p >= 40 ? ["E8", "Pass"] : ["F9", "Fail"];
+
+  const submitPaper = async () => {
+    if (submitted) return;
+    const boxes = [...qForm.querySelectorAll(".exam-q")];
+    let firstMissing = null;
+    boxes.forEach((box) => {
+      const answered = box.querySelector("input:checked");
+      box.classList.toggle("is-unanswered", !answered);
+      navEl.children[Number(box.dataset.index)]?.classList.toggle("is-flagged", !answered);
+      if (!answered && !firstMissing) firstMissing = box;
+    });
+    if (firstMissing) {
+      result.hidden = false; result.className = "exam-result"; result.textContent = `Please answer every question before submitting. ${boxes.filter((b) => !b.querySelector("input:checked")).length} left.`;
+      firstMissing.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    submitted = true;
+    const picks = boxes.map((box) => box.querySelector("input:checked").value);
+    submitted = true; stopTimer();
+    submitBtn.disabled = true;
+    boxes.forEach((box) => box.querySelectorAll("input").forEach((input) => { input.disabled = true; }));
+    result.hidden = false; result.className = "exam-result";
+    result.textContent = "Your tutor is marking your paper... this can take up to a minute.";
+
+    let marking = null, usedFallback = false;
+    const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 85000);
+    try {
+      const response = await fetch("/exam-mark", {
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
+        body: JSON.stringify({
+          exam: currentExam.board, subject: currentExam.subject, level: "SSS3",
+          answers: questions.map((q, i) => ({ question: q.question, options: q.options, chosen: picks[i], keyAnswer: q.answer, keyExplanation: q.explanation }))
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !Array.isArray(data.results) || data.results.length !== questions.length) throw new Error(data.error || "Marking failed");
+      marking = data;
+    } catch {
+      // Tutor unavailable: fall back to the answer key so the student still gets a score
+      usedFallback = true;
+      const results = questions.map((q, i) => ({
+        correct: picks[i] === q.answer, correctAnswer: q.answer,
+        explanation: q.explanation || (picks[i] === q.answer ? "That is the correct answer." : "That is not the correct answer.")
+      }));
+      const score = results.filter((r) => r.correct).length;
+      marking = { results, score, total: results.length, percent: Math.round((score / results.length) * 100), feedback: "" };
+    } finally { clearTimeout(timer); }
+
+    boxes.forEach((box, i) => {
+      const r = marking.results[i];
+      box.classList.add("is-locked");
+      const chip = navEl.children[i]; if (chip) { chip.classList.remove("is-answered", "is-flagged"); chip.classList.add(r.correct ? "is-right" : "is-wrong"); }
+      const tag = document.createElement("span"); tag.className = `exam-q-tag ${r.correct ? "is-right" : "is-missed"}`; tag.textContent = r.correct ? "Correct" : "Incorrect"; box.querySelector(".exam-q-head").append(tag);
+      box.querySelectorAll("label").forEach((label) => {
+        const input = label.querySelector("input");
+        if (input.value === r.correctAnswer) label.classList.add("is-correct");
+        else if (input.checked) label.classList.add("is-wrong");
+      });
+      const note = document.createElement("p"); note.className = `exam-explain ${r.correct ? "is-right" : "is-missed"}`;
+      renderInlineMarkdown(note, `${r.correct ? "**Correct.** " : `**Not quite.** The correct answer is **${r.correctAnswer}**. `}${r.explanation}`);
+      box.append(note);
+    });
+
+    const { score, total, percent } = marking;
+    const [grade, gradeText] = gradeFor(percent);
+    const message = percent >= 70 ? "Excellent work. Keep it up." : percent >= 50 ? "Good effort. Read the explanations and try again." : "Keep practising. Read each explanation, then try another set.";
+    result.className = `exam-result ${percent >= 50 ? "is-pass" : "is-fail"}`;
+    result.replaceChildren();
+    const ring = document.createElement("div"); ring.className = "exam-ring"; ring.style.setProperty("--p", String(percent));
+    const ringIn = document.createElement("div"); ringIn.className = "exam-ring-inner";
+    const big = document.createElement("strong"); big.textContent = `${percent}%`;
+    const sm = document.createElement("span"); sm.textContent = "Score";
+    ringIn.append(big, sm); ring.append(ringIn);
+    const body = document.createElement("div"); body.className = "exam-result-body";
+    const title = document.createElement("h3"); title.textContent = `Grade ${grade} · ${gradeText}`;
+    const msg = document.createElement("p"); msg.textContent = message;
+    const stats = document.createElement("div"); stats.className = "exam-result-stats";
+    [["Correct", score], ["Incorrect", total - score], ["Total", total], ["Time", fmtTime(elapsedMs)]].forEach(([k, v]) => {
+      const cell = document.createElement("div"); const val = document.createElement("b"); val.textContent = String(v); const lab = document.createElement("span"); lab.textContent = k; cell.append(val, lab); stats.append(cell);
+    });
+    body.append(title, msg, stats);
+    if (marking.feedback) { const fb = document.createElement("p"); fb.className = "exam-score-feedback"; fb.textContent = `Tutor: ${marking.feedback}`; body.append(fb); }
+    if (usedFallback) { const fb = document.createElement("p"); fb.className = "exam-score-feedback"; fb.textContent = "Your tutor was unavailable, so this was marked from the answer key."; body.append(fb); }
+    result.append(ring, body);
+    const note = document.createElement("p"); note.className = "exam-grade-note"; note.textContent = "Grades follow the WAEC scale (A1 to F9) and are for practice only.";
+    body.append(note);
+    submitBtn.hidden = true; submitBtn.disabled = false; againBtn.hidden = false; retryBtn.hidden = false;
+    result.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const board = $("#exam-board").value, subject = subjectSelect.value, count = Number($("#exam-count").value), topic = $("#exam-topic").value.trim();
+    try { localStorage.setItem(EXAM_KEY, JSON.stringify({ board, subject, count })); } catch {}
+    startBtn.disabled = true; status.className = "status-message"; status.textContent = `Writing your questions... this can take up to ${count === 20 ? 50 : 30} seconds.`;
+    const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 60000);
+    try {
+      const response = await fetch("/exam-questions", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ exam: board, subject, topic, count, level: "SSS3" }), signal: controller.signal
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not load questions. Please try again.");
+      if (!Array.isArray(data) || data.length === 0) throw new Error("No questions were returned. Please try again.");
+      questions = data; submitted = false; currentExam = { board, subject };
+      renderPaper();
+      meta.textContent = `${getSubjectLabel(subject)}${topic ? ` · ${topic}` : ""} · ${questions.length} questions`;
+      badge.textContent = board; startTimer();
+      setup.hidden = true; paper.hidden = false; status.textContent = "";
+      paper.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (error) {
+      status.className = "status-message error";
+      status.textContent = error.name === "AbortError" ? "This took too long. Please try again." : (error.message || "Could not load questions. Please try again.");
+    } finally { clearTimeout(timer); startBtn.disabled = false; }
+  });
+
+  submitBtn.addEventListener("click", submitPaper);
+  const leavePaper = () => {
+    clearInterval(timerId); resetAttempt(); paper.hidden = true; setup.hidden = false; status.textContent = "";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  againBtn.addEventListener("click", leavePaper);
+  retryBtn.addEventListener("click", () => {
+    renderPaper(); startTimer();
+    window.scrollTo({ top: paper.offsetTop, behavior: "smooth" });
+  });
+  $("#exam-back-btn").addEventListener("click", () => {
+    if (submitted && submitBtn.disabled) return; // tutor is marking right now
+    const answered = qForm.querySelectorAll(".exam-q input:checked").length;
+    if (!submitted && answered > 0 && !window.confirm("Leave this paper? Your answers will be lost.")) return;
+    leavePaper();
+  });
+}
+
 function initMobileNav() {
   const sidebar = $(".sidebar"), toggle = $("#mobile-nav-toggle");
   if (!sidebar || !toggle) return;
@@ -905,6 +1115,7 @@ if (page === "roadmap") initRoadmap();
 if (page === "tutor") initTutor();
 if (page === "review") initReview();
 if (page === "videos") initVideos();
+if (page === "exam") initExam();
 if (page === "tutor") {
   const tutorInput = document.getElementById("answer-input");
   const tutorForm = document.getElementById("answer-form");

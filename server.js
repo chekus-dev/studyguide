@@ -20,7 +20,8 @@ const pageFiles = {
   tutor: "tutor.html",
   review: "review.html",
   videos: "videos.html",
-  help: "help.html"
+  help: "help.html",
+  exam: "exam.html"
 };
 
 const legacyPagePaths = new Map([
@@ -203,7 +204,13 @@ function getSubjectName(subject) {
     economics: 'Economics',
     government: 'Government',
     literature_in_english: 'Literature in English',
-    geography: 'Geography'
+    geography: 'Geography',
+    commerce: 'Commerce',
+    financial_accounting: 'Financial Accounting',
+    data_processing: 'Data Processing',
+    christian_religious_studies: 'Christian Religious Studies',
+    islamic_studies: 'Islamic Studies',
+    further_mathematics: 'Further Mathematics'
   };
   return subjectLabels[subject] || String(subject || 'General Studies').replaceAll('_', ' ');
 }
@@ -709,6 +716,194 @@ app.post('/drill', async (req, res) => {
     console.error("Could not generate a distinct drill:", fallbackError);
     res.status(503).json({ error: "Unable to generate new drill questions. Please try again." });
   }
+});
+
+// ---------- WAEC / NECO (SSCE) exam practice ----------
+const EXAM_REQUEST_TIMEOUT_MS = 55000;
+const EXAM_GEMINI_ATTEMPT_TIMEOUT_MS = 25000;
+
+function parseExamQuestions(text, count) {
+  const jsonMatch = String(text).match(/\[[\s\S]*\]/);
+  if (!jsonMatch) throw new Error("No JSON found in generated exam");
+  const raw = JSON.parse(jsonMatch[0]);
+  if (!Array.isArray(raw)) throw new Error("Generated exam is not an array");
+
+  const forbidden = new Set(["yes", "no", "true", "false", "none of the above", "all of the above", "not applicable"]);
+  const questions = raw.map((q) => {
+    if (!q || !Array.isArray(q.options)) throw new Error("Exam question has invalid options");
+    return {
+      question: String(q.question || "").trim(),
+      options: q.options.map((o) => String(o).trim()),
+      answer: String(q.answer || "").trim(),
+      explanation: String(q.explanation || "").trim()
+    };
+  }).filter((q) => {
+    if (!q.question || !q.answer || q.options.length !== 4) return false;
+    if (new Set(q.options.map((o) => o.toLowerCase())).size !== 4) return false;
+    if (q.options.some((o) => forbidden.has(o.toLowerCase()))) return false;
+    return q.options.includes(q.answer);
+  });
+
+  const seen = new Set();
+  const unique = questions.filter((q) => {
+    const key = normalizeDrillQuestion(q.question);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  // Accept a slightly short set rather than fail the whole request
+  if (unique.length < Math.ceil(count * 0.8)) throw new Error("Generated exam failed validation");
+  return unique.slice(0, count);
+}
+
+app.post('/exam-questions', async (req, res) => {
+  const { subject, topic = "", level = "SSS3" } = req.body || {};
+  const exam = req.body?.exam === "NECO" ? "NECO" : "WAEC";
+  const count = Number(req.body?.count) === 20 ? 20 : 10;
+  if (!subject) return res.status(400).json({ error: "Subject is required." });
+
+  const subjectName = getSubjectName(subject);
+  const topicText = String(topic || "").trim().slice(0, 120);
+  const deadline = Date.now() + EXAM_REQUEST_TIMEOUT_MS;
+  const remaining = () => Math.max(0, deadline - Date.now());
+
+  const prompt = `Write exactly ${count} multiple-choice practice questions in the style of the ${exam} Senior School Certificate Examination (SSCE) objective paper for ${subjectName}, for a Nigerian ${level} student.
+  ${topicText ? `Focus only on this topic: "${topicText}".` : `Cover a spread of topics from the official ${exam} ${subjectName} syllabus.`}
+  Mix easy, medium and hard questions, like a real paper. Use the Nigerian context where natural.
+
+  HARD REQUIREMENTS:
+  - Return ONLY a valid JSON array, with no markdown or extra text.
+  - Return exactly ${count} objects.
+  - Each object must have exactly these keys: "question", "options", "answer", "explanation".
+  - "options" must be exactly 4 distinct, plausible options (do not prefix them with A, B, C, D).
+  - "answer" must exactly match one option.
+  - "explanation" is one or two short sentences explaining why the answer is correct.
+  - All questions must be different and must be factually correct.
+  - NEVER use "Yes", "No", "True", "False", "none of the above" or "all of the above" as options.
+  - Do not copy real past-paper questions word for word; write original questions.`;
+
+  let lastError = null;
+  const geminiAttempts = geminiClients.flatMap((geminiClient) =>
+    MODEL_POOL.slice(0, 4).map((modelName) => ({ geminiClient, modelName }))
+  );
+  for (const { geminiClient, modelName } of geminiAttempts) {
+    const timeoutMs = Math.min(EXAM_GEMINI_ATTEMPT_TIMEOUT_MS, remaining());
+    if (timeoutMs === 0) break;
+    try {
+      const model = geminiClient.getGenerativeModel({ model: modelName });
+      const result = await model.generateContent(prompt, { timeout: timeoutMs });
+      return res.json(parseExamQuestions(result.response.text(), count));
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  for (const apiKey of DEEPSEEK_API_KEYS) {
+    const timeoutMs = remaining();
+    if (timeoutMs === 0) break;
+    try {
+      const text = await generateWithDeepSeek([
+        { role: "system", content: "Return only the JSON array requested by the user, with no markdown or extra text." },
+        { role: "user", content: prompt }
+      ], false, apiKey, timeoutMs);
+      return res.json(parseExamQuestions(text, count));
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  if (lastError) console.error("Exam question generation failed:", lastError);
+  res.status(503).json({ error: "Could not generate exam questions right now. Please try again." });
+});
+
+function parseExamMarking(text, items) {
+  const jsonMatch = String(text).match(/\{[\s\S]*\}/);
+  if (!jsonMatch) throw new Error("No JSON found in marking");
+  const raw = JSON.parse(jsonMatch[0]);
+  if (!raw || !Array.isArray(raw.results) || raw.results.length !== items.length) throw new Error("Marking has the wrong shape");
+  const results = items.map((item, i) => {
+    const r = raw.results[i] || {};
+    const correctAnswer = item.options.find((o) => o === String(r.correctAnswer || "").trim());
+    if (!correctAnswer) throw new Error("Marking returned an unknown correct answer");
+    const correct = item.chosen === correctAnswer;
+    let explanation = String(r.explanation || "").trim();
+    if (!explanation && correct) explanation = item.keyExplanation || "That is the correct answer.";
+    if (!explanation) throw new Error("Marking is missing an explanation");
+    // Correctness is decided here, never trusted from the AI's own boolean
+    return { correct, correctAnswer, explanation };
+  });
+  const score = results.filter((r) => r.correct).length;
+  return {
+    results,
+    score,
+    total: results.length,
+    percent: Math.round((score / results.length) * 100),
+    feedback: String(raw.feedback || "").trim()
+  };
+}
+
+const EXAM_MARK_TIMEOUT_MS = 75000;
+const EXAM_MARK_ATTEMPT_TIMEOUT_MS = 35000;
+
+app.post('/exam-mark', async (req, res) => {
+  const { subject, level = "SSS3" } = req.body || {};
+  const exam = req.body?.exam === "NECO" ? "NECO" : "WAEC";
+  const rawItems = Array.isArray(req.body?.answers) ? req.body.answers.slice(0, 20) : [];
+  const items = rawItems.map((a) => ({
+    question: String(a?.question || "").trim().slice(0, 1000),
+    options: Array.isArray(a?.options) ? a.options.map((o) => String(o).trim().slice(0, 300)) : [],
+    chosen: String(a?.chosen || "").trim(),
+    keyAnswer: String(a?.keyAnswer || "").trim(),
+    keyExplanation: String(a?.keyExplanation || "").trim().slice(0, 500)
+  }));
+  if (!subject || !items.length || items.some((i) => !i.question || i.options.length !== 4 || !i.options.includes(i.chosen))) {
+    return res.status(400).json({ error: "Invalid answers." });
+  }
+
+  const deadline = Date.now() + EXAM_MARK_TIMEOUT_MS;
+  const remaining = () => Math.max(0, deadline - Date.now());
+  const paperText = items.map((it, i) => `Question ${i + 1}: ${it.question}\nOptions: ${it.options.map((o, j) => `${"ABCD"[j]}. ${o}`).join(" | ")}\nStudent chose: ${it.chosen}\nAnswer key (may be wrong, verify it): ${it.keyAnswer}`).join("\n\n");
+
+  const prompt = `You are a kind, encouraging ${getSubjectName(subject)} tutor marking a ${exam} practice paper for a Nigerian ${level} student.
+For each question, work out the truly correct option yourself (the answer key is only a hint and may be wrong).
+Then write the explanation:
+- If the student chose the correct option: set "explanation" to an empty string "".
+- If the student chose a wrong option: 2 short sentences saying why their choice is wrong, then why the correct option is right. Be gentle. Do not shame the student.
+
+Return ONLY valid JSON, no markdown fences, in exactly this shape:
+{"results":[{"correctAnswer":"<exact text of the correct option>","explanation":"..."}],"feedback":"<one short encouraging sentence about the overall attempt>"}
+Keep the whole reply compact and fast.
+"results" must have exactly ${items.length} entries, in the same order as the questions. "correctAnswer" must be copied exactly from that question's options.
+
+${paperText}`;
+
+  let lastError = null;
+  const geminiAttempts = geminiClients.flatMap((geminiClient) =>
+    MODEL_POOL.slice(0, 3).map((modelName) => ({ geminiClient, modelName }))
+  );
+  for (const { geminiClient, modelName } of geminiAttempts) {
+    const timeoutMs = Math.min(EXAM_MARK_ATTEMPT_TIMEOUT_MS, remaining());
+    if (timeoutMs === 0) break;
+    try {
+      const model = geminiClient.getGenerativeModel({ model: modelName });
+      const result = await model.generateContent(prompt, { timeout: timeoutMs });
+      return res.json(parseExamMarking(result.response.text(), items));
+    } catch (error) { lastError = error; }
+  }
+  for (const apiKey of DEEPSEEK_API_KEYS) {
+    const timeoutMs = remaining();
+    if (timeoutMs === 0) break;
+    try {
+      const text = await generateWithDeepSeek([
+        { role: "system", content: "Return only the JSON object requested by the user, with no markdown or extra text." },
+        { role: "user", content: prompt }
+      ], false, apiKey, timeoutMs);
+      return res.json(parseExamMarking(text, items));
+    } catch (error) { lastError = error; }
+  }
+
+  if (lastError) console.error("Exam marking failed:", lastError);
+  res.status(503).json({ error: "The tutor could not mark your paper right now." });
 });
 
 function createTopicSearchFallback(subject, level, topic, reason) {

@@ -1567,6 +1567,7 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
   }
 }
 
+
 /* ==========================================================================
    20. EXAM PRACTICE (WAEC / NECO)
    ========================================================================== */
@@ -1587,7 +1588,7 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
 .exam-result { margin-bottom: 16px; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-md); font-weight: 600; }
 .exam-actions { display: flex; gap: 12px; flex-wrap: wrap; }
 @media (max-width: 600px) { .exam-actions .btn { width: 100%; } }
-
+ 
 /* Exam setup form layout */
 #exam-form { grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.4fr) minmax(0, 0.9fr) minmax(0, 1.4fr); }
 #exam-form .btn { grid-column: 1 / -1; justify-self: start; padding: 0 28px; }
@@ -1597,7 +1598,7 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
   #exam-form .btn { width: 100%; justify-self: stretch; }
 }
 @media (max-width: 600px) { #exam-form { grid-template-columns: minmax(0, 1fr); } }
-
+ 
 /* Exam marking */
 .exam-explain.is-right { color: var(--success); }
 .exam-explain.is-missed { color: var(--ink); padding: 10px 12px; border-left: 3px solid #EF4444; background: rgba(239, 68, 68, .08); border-radius: 0 8px 8px 0; }
@@ -1608,7 +1609,7 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
 .exam-score-feedback { margin-top: 8px; font-weight: 400; font-size: 14px; color: var(--muted); }
 .exam-q label.is-correct:has(input:checked) { border-color: var(--success); background: rgba(16, 185, 129, .16); }
 .exam-q label.is-wrong:has(input:checked) { border-color: #EF4444; background: rgba(239, 68, 68, .14); }
-
+ 
 /* ==========================================================================
    Exam Practice: professional paper layout
    ========================================================================== */
@@ -1623,7 +1624,7 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
 .exam-stat-value { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
 .exam-progress { grid-column: 1 / -1; height: 4px; margin: 0 -20px; background: var(--line); }
 .exam-progress span { display: block; height: 100%; width: 0; background: var(--primary); transition: width .25s ease; }
-
+ 
 .exam-layout { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 24px; align-items: start; }
 .exam-layout .exam-questions { margin-bottom: 0; }
 .exam-side { position: sticky; top: 110px; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface, var(--bg)); }
@@ -1639,7 +1640,7 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
 .exam-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; border: 1px solid var(--line); vertical-align: -1px; }
 .exam-legend .lg-answered { background: var(--primary); border-color: var(--primary); }
 .exam-side-note { margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.5; color: var(--muted); }
-
+ 
 .exam-q { padding: 24px; scroll-margin-top: 130px; }
 .exam-q-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .exam-q-num { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--primary); }
@@ -1654,7 +1655,7 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
 .exam-q label.is-correct .exam-opt-letter { background: var(--success); border-color: var(--success); color: #fff; }
 .exam-q label.is-wrong .exam-opt-letter { background: #EF4444; border-color: #EF4444; color: #fff; }
 .exam-q label:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
-
+ 
 .exam-result { display: flex; align-items: center; gap: 28px; margin: 24px 0 16px; padding: 28px; font-weight: 400; }
 .exam-ring { --p: 0; flex: 0 0 auto; display: grid; place-items: center; width: 132px; height: 132px; border-radius: 50%; background: conic-gradient(var(--ring-color, var(--primary)) calc(var(--p) * 1%), var(--line) 0); }
 .exam-result.is-pass .exam-ring { --ring-color: var(--success); }
@@ -1670,7 +1671,7 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
 .exam-result-stats span { font-size: 12px; color: var(--muted); }
 .exam-result-body .exam-score-feedback { margin-top: 10px; font-size: 14px; }
 .exam-result-body .exam-grade-note { margin-top: 10px; font-size: 12px; }
-
+ 
 @media (max-width: 1000px) {
   .exam-layout { grid-template-columns: minmax(0, 1fr); }
   .exam-side { position: static; order: -1; }
@@ -1689,7 +1690,7 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
 .exam-actions [hidden] { display: none !important; }
 /* Keep sticky bar working: html+body both had overflow-x hidden, which made body a scroll container */
 body:has(.exam-page) { overflow-x: clip; overflow-y: visible; }
-
+ 
 /* Exam setup polish */
 .exam-status { margin: 12px 0 0; min-height: 0; }
 .exam-status:empty { display: none; }
@@ -1698,13 +1699,13 @@ body:has(.exam-page) { overflow-x: clip; overflow-y: visible; }
 .exam-features b { font-size: 14px; color: var(--ink); }
 .exam-features span { font-size: 13px; color: var(--muted); line-height: 1.4; }
 @media (max-width: 700px) { .exam-features { grid-template-columns: 1fr; } }
-
+ 
 .exam-back { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; height: 36px; padding: 0 12px 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .exam-back:hover { border-color: var(--primary); color: var(--primary); }
 .exam-back:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 @media (max-width: 600px) { .exam-back span { display: none; } .exam-back { padding: 0 8px; } }
 .exam-result[hidden] { display: none; }
-
+ 
 /* Exam: compact phone layout */
 @media (max-width: 600px) {
   .exam-bar { grid-template-columns: 1fr auto; padding: 10px 14px 0; gap: 6px 12px; }
@@ -1721,3 +1722,92 @@ body:has(.exam-page) { overflow-x: clip; overflow-y: visible; }
   .exam-nav-chip { flex: 0 0 38px; }
   .exam-actions { flex-direction: column; }
 }
+ 
+/* ==========================================================================
+   Exam Practice: visual polish
+   ========================================================================== */
+/* Setup card */
+#exam-setup { position: relative; overflow: hidden; }
+#exam-setup::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: linear-gradient(90deg, var(--primary), #8b5cf6 55%, var(--success)); }
+#exam-form select, #exam-form input { transition: border-color .15s ease, box-shadow .15s ease; }
+#exam-form select:focus, #exam-form input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); outline: none; }
+.exam-features li { border: 1px solid var(--line); transition: transform .15s ease, border-color .15s ease; }
+.exam-features li:hover { transform: translateY(-2px); border-color: var(--primary); }
+ 
+/* Top bar */
+.exam-bar { box-shadow: 0 10px 28px rgba(15, 23, 42, .10); }
+.exam-badge { background: linear-gradient(135deg, var(--primary), #7c3aed); box-shadow: 0 4px 12px rgba(79, 70, 229, .3); }
+.exam-progress span { background: linear-gradient(90deg, var(--primary), #8b5cf6); }
+ 
+/* Question cards */
+.exam-q { border-radius: 16px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 24px rgba(15, 23, 42, .05); transition: box-shadow .2s ease, border-color .2s ease; }
+.exam-q:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft), 0 8px 24px rgba(15, 23, 42, .06); }
+.exam-q-head { padding-bottom: 12px; border-bottom: 1px dashed var(--line); margin-bottom: 14px; }
+.exam-q-text { line-height: 1.6; }
+ 
+/* Options */
+.exam-q label { border-radius: 12px; border-width: 1.5px; transition: border-color .15s ease, background .15s ease, transform .15s ease, box-shadow .15s ease; }
+.exam-q:not(.is-locked) label:hover { transform: translateX(3px); background: var(--primary-soft); box-shadow: 0 2px 8px rgba(79, 70, 229, .10); }
+.exam-q label:has(input:checked) { box-shadow: 0 2px 10px rgba(79, 70, 229, .14); font-weight: 600; }
+.exam-q.is-locked label { transform: none; box-shadow: none; }
+.exam-q label.is-correct { font-weight: 600; box-shadow: 0 2px 10px rgba(16, 185, 129, .18); }
+.exam-q label.is-wrong { box-shadow: 0 2px 10px rgba(239, 68, 68, .14); }
+.exam-q label.is-correct::after { content: "\2713"; margin-left: auto; color: var(--success); font-weight: 800; font-size: 18px; }
+.exam-q label.is-wrong::after { content: "\2717"; margin-left: auto; color: #EF4444; font-weight: 800; font-size: 18px; }
+.exam-explain.is-missed { border-radius: 0 12px 12px 0; }
+ 
+/* Navigator */
+.exam-side { border-radius: 16px; box-shadow: 0 8px 24px rgba(15, 23, 42, .05); }
+.exam-nav-chip { border-radius: 10px; transition: transform .12s ease, border-color .12s ease; }
+.exam-nav-chip:hover { transform: translateY(-2px); }
+ 
+/* Result card */
+.exam-result { position: relative; overflow: hidden; border-radius: 20px; box-shadow: 0 12px 32px rgba(15, 23, 42, .08); }
+.exam-result::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 5px; background: var(--ring-color, var(--primary)); }
+.exam-result.is-pass::before { background: var(--success); }
+.exam-result.is-fail::before { background: #EF4444; }
+.exam-ring { width: 148px; height: 148px; filter: drop-shadow(0 6px 14px rgba(15, 23, 42, .15)); }
+.exam-ring-inner { width: 118px; height: 118px; }
+.exam-ring-inner strong { font-size: 34px; }
+.exam-result-body h3 { font-size: 26px; letter-spacing: -.01em; }
+.exam-result-stats > div { min-width: 72px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.exam-result-stats b { font-size: 22px; }
+ 
+/* Action buttons */
+.exam-actions { padding-top: 4px; }
+.exam-actions .btn { min-width: 170px; }
+ 
+@media (max-width: 600px) {
+  .exam-q { border-radius: 14px; }
+  .exam-q:not(.is-locked) label:hover { transform: none; }
+  .exam-ring { width: 128px; height: 128px; }
+  .exam-ring-inner { width: 102px; height: 102px; }
+  .exam-result-stats > div { min-width: 64px; padding: 6px 12px; }
+  .exam-actions .btn { min-width: 0; }
+}
+ 
+/* ==========================================================================
+   Exam Practice: floating result pop-up
+   ========================================================================== */
+.exam-popup { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgba(15, 23, 42, .6); backdrop-filter: blur(4px); animation: exam-fade .2s ease; overflow-y: auto; }
+.exam-popup[hidden] { display: none; }
+body.exam-popup-open { overflow: hidden; }
+.exam-popup-card { position: relative; z-index: 1; width: min(440px, 100%); padding: 32px 28px 26px; border: 1px solid var(--line); border-radius: 24px; background: var(--surface, var(--bg)); color: var(--ink); text-align: center; box-shadow: 0 30px 80px rgba(0, 0, 0, .35); animation: exam-pop .35s cubic-bezier(.2, 1.2, .4, 1); overflow: hidden; }
+.exam-popup-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 6px; background: var(--success); }
+.exam-popup-card.is-fail::before { background: linear-gradient(90deg, #f97316, #ef4444); }
+.exam-popup-icon { font-size: 54px; line-height: 1; margin-bottom: 8px; }
+.exam-popup-card h3 { margin: 0 0 6px; font-size: 26px; letter-spacing: -.01em; color: var(--ink); }
+.exam-popup-score { font-size: 64px; font-weight: 800; line-height: 1.05; color: var(--success); }
+.exam-popup-card.is-fail .exam-popup-score { color: #EF4444; }
+.exam-popup-grade { margin: 4px 0 14px; font-size: 14px; font-weight: 700; letter-spacing: .04em; color: var(--muted); }
+.exam-popup-text { margin: 0 0 10px; font-size: 15px; line-height: 1.6; color: var(--ink-soft, var(--ink)); }
+.exam-popup-tutor { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
+.exam-popup-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.exam-popup-actions .btn { width: 100%; }
+.exam-confetti { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.exam-confetti i { position: absolute; top: -16px; width: 9px; height: 14px; border-radius: 2px; opacity: 0; animation: exam-fall linear forwards; }
+@keyframes exam-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes exam-pop { from { opacity: 0; transform: translateY(24px) scale(.92); } to { opacity: 1; transform: none; } }
+@keyframes exam-fall { 0% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 40px 110vh; rotate: 540deg; } }
+@media (prefers-reduced-motion: reduce) { .exam-popup, .exam-popup-card { animation: none; } }
+ 

@@ -1000,8 +1000,66 @@ function initExam() {
     });
   };
 
+
+  // Floating result pop-up (congratulation or encouragement)
+  let popup = null, popupReturnFocus = null;
+  const closePopup = (toResult) => {
+    if (!popup) return;
+    popup.hidden = true; document.body.classList.remove("exam-popup-open");
+    if (toResult) result.scrollIntoView({ behavior: "smooth", block: "center" });
+    else if (popupReturnFocus && popupReturnFocus.focus) popupReturnFocus.focus();
+  };
+  const showResultPopup = ({ percent, score, total, grade, gradeText, feedback }) => {
+    const pass = percent >= 50;
+    if (!popup) {
+      popup = document.createElement("div"); popup.id = "exam-popup"; popup.className = "exam-popup"; popup.hidden = true;
+      popup.addEventListener("click", (e) => { if (e.target === popup) closePopup(true); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape" && popup && !popup.hidden) closePopup(true); });
+      document.body.append(popup);
+    }
+    popupReturnFocus = document.activeElement;
+    const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const heading = pass ? (percent >= 70 ? "Congratulations!" : "Well done, you passed!") : "Don't give up!";
+    const text = pass
+      ? `You scored ${score} out of ${total}. ${percent >= 70 ? "That is a strong result. Keep this momentum going into the real exam." : "Good work. Read the explanations to push your score even higher."}`
+      : `You scored ${score} out of ${total}. This is only practice, and every mistake you learn from now is a mark gained in the real exam. Read the explanations and try again.`;
+
+    const card = document.createElement("div");
+    card.className = `exam-popup-card ${pass ? "is-pass" : "is-fail"}`;
+    card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true"); card.setAttribute("aria-labelledby", "exam-popup-title");
+    const icon = document.createElement("div"); icon.className = "exam-popup-icon"; icon.textContent = pass ? "\u{1F389}" : "\u{1F4AA}";
+    const title = document.createElement("h3"); title.id = "exam-popup-title"; title.textContent = heading;
+    const big = document.createElement("div"); big.className = "exam-popup-score"; big.textContent = `${percent}%`;
+    const gradeEl = document.createElement("div"); gradeEl.className = "exam-popup-grade"; gradeEl.textContent = `Grade ${grade} \u00b7 ${gradeText}`;
+    const msg = document.createElement("p"); msg.className = "exam-popup-text"; msg.textContent = text;
+    card.append(icon, title, big, gradeEl, msg);
+    if (feedback) { const fb = document.createElement("p"); fb.className = "exam-popup-tutor"; fb.textContent = `Tutor: ${feedback}`; card.append(fb); }
+    const actions = document.createElement("div"); actions.className = "exam-popup-actions";
+    const review = document.createElement("button"); review.type = "button"; review.className = "btn btn-primary"; review.textContent = "Review my answers";
+    review.addEventListener("click", () => closePopup(true));
+    const again = document.createElement("button"); again.type = "button"; again.className = "btn btn-outline"; again.textContent = "Retake paper";
+    again.addEventListener("click", () => { closePopup(false); retryBtn.click(); });
+    actions.append(review, again); card.append(actions);
+    if (pass && !reduceMotion) {
+      const colors = ["#4f46e5", "#10b981", "#f59e0b", "#ec4899", "#06b6d4", "#8b5cf6"];
+      const confetti = document.createElement("div"); confetti.className = "exam-confetti"; confetti.setAttribute("aria-hidden", "true");
+      for (let i = 0; i < 40; i++) {
+        const piece = document.createElement("i");
+        piece.style.left = `${Math.random() * 100}%`;
+        piece.style.background = colors[i % colors.length];
+        piece.style.animationDelay = `${Math.random() * 0.8}s`;
+        piece.style.animationDuration = `${2.2 + Math.random() * 1.8}s`;
+        piece.style.transform = `rotate(${Math.floor(Math.random() * 360)}deg)`;
+        confetti.append(piece);
+      }
+      popup.replaceChildren(confetti, card);
+    } else popup.replaceChildren(card);
+    popup.hidden = false; document.body.classList.add("exam-popup-open");
+    review.focus();
+  };
+
   const resetAttempt = () => {
-    submitted = false;
+    submitted = false; closePopup(false);
     result.hidden = true; result.className = "exam-result"; result.replaceChildren();
     submitBtn.hidden = false; submitBtn.disabled = false; againBtn.hidden = true; retryBtn.hidden = true;
   };
@@ -1121,7 +1179,7 @@ function initExam() {
     const note = document.createElement("p"); note.className = "exam-grade-note"; note.textContent = "Grades follow the WAEC scale (A1 to F9) and are for practice only.";
     body.append(note);
     submitBtn.hidden = true; submitBtn.disabled = false; againBtn.hidden = false; retryBtn.hidden = false;
-    result.scrollIntoView({ behavior: "smooth", block: "center" });
+    showResultPopup({ percent, score, total, grade, gradeText, feedback: marking.feedback });
   };
 
   form.addEventListener("submit", async (event) => {

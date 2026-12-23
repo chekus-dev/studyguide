@@ -164,18 +164,95 @@ function renderDashboardOverview() {
   });
 }
 
+// Maths: pull $...$ / $$...$$ / \(...\) out first so the markdown parser cannot mangle it,
+// then put it back rendered with KaTeX. Falls back to plain text if KaTeX is not loaded.
+const MATH_PATTERN = /\$\$([\s\S]+?)\$\$|\\\(([\s\S]+?)\\\)|\$(?!\s)([^$\n]*?[^\s$])\$(?!\d)/g;
+
+// The AI sometimes writes maths with no dollar signs at all. Find runs of maths-looking words that
+// contain at least one LaTeX command, "^", "_" or braces, and treat each whole run as one formula.
+const isStrongMath = (t) => /\\[a-zA-Z]+|[\^_{}]/.test(t);
+const isWeakMath = (t) => /^[()\[\]|]*(?:[A-Za-z]|-?\d+(?:\.\d+)?|[A-Za-z]?-?\d+[A-Za-z]?)[()\[\]|]*$/.test(t) || /^[=+\-*\/<>()|!&\\\u2264\u2265]+$/.test(t);
+const isOperator = (t) => /^[=+\-*\/<>]+$/.test(t);
+
+function wrapBareMath(text, keep) {
+  const pieces = String(text).split(/(\s+)/); // words and the whitespace between them
+  const out = [];
+  let run = [];
+  const flush = () => {
+    if (!run.length) return;
+    const words = run.filter((p) => p.word);
+    if (words.some((p) => isStrongMath(p.text))) {
+      let tex = run.map((p) => p.text).join("");
+      const trailing = (tex.match(/[.,;:?!]+$/) || [""])[0];
+      if (trailing) tex = tex.slice(0, -trailing.length);
+      out.push(keep(tex.trim(), false) + trailing);
+    } else {
+      out.push(run.map((p) => p.text).join(""));
+    }
+    run = [];
+  };
+  let prevWord = "";
+  for (const piece of pieces) {
+    if (/^\s+$/.test(piece)) {
+      if (!run.length) out.push(piece);
+      else if (/\n/.test(piece)) { flush(); out.push(piece); }
+      else run.push({ word: false, text: piece });
+      continue;
+    }
+    const core = piece.replace(/[.,;:?!]+$/, "");
+    const endsSentence = core !== piece;
+    const shortWordAfterOperator = /^[a-z]{2,3}$/.test(core) && isOperator(prevWord);
+    const mathy = !/[\uE000\uE001]/.test(piece) && (isStrongMath(core) || isWeakMath(core) || shortWordAfterOperator);
+    if (mathy) {
+      run.push({ word: true, text: piece });
+      prevWord = core;
+      if (endsSentence) flush();
+    } else {
+      // Drop trailing whitespace kept inside the run so it is not swallowed by the formula
+      let spaces = "";
+      while (run.length && !run[run.length - 1].word) spaces = run.pop().text + spaces;
+      flush();
+      out.push(spaces, piece);
+      prevWord = "";
+    }
+  }
+  let spaces = "";
+  while (run.length && !run[run.length - 1].word) spaces = run.pop().text + spaces;
+  flush();
+  out.push(spaces);
+  return out.join("");
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function renderWithMath(markdown, parse) {
+  const maths = [];
+  const keep = (tex, display) => { maths.push({ tex, display }); return `\uE000${maths.length - 1}\uE001`; };
+  const withoutDelimited = String(markdown)
+    .replace(MATH_PATTERN, (m, display, paren, inline) => keep(String(display ?? paren ?? inline).trim(), display !== undefined));
+  const stripped = wrapBareMath(withoutDelimited, keep);
+  return parse(stripped).replace(/\uE000(\d+)\uE001/g, (m, n) => {
+    let { tex, display } = maths[Number(n)];
+    // Matrix rows end with "\\". JSON often collapses that to one backslash, so put the second one back.
+    if (/\\begin\{/.test(tex)) tex = tex.replace(/(?<![\\])\\(?![a-zA-Z\\])/g, "\\\\");
+    try {
+      if (typeof katex !== "undefined") return katex.renderToString(tex, { throwOnError: false, displayMode: display });
+    } catch { /* fall through to plain text */ }
+    return escapeHtml(tex);
+  });
+}
+
 function renderInlineMarkdown(el, markdown) {
-  if (typeof marked !== 'undefined' && marked.parseInline) el.innerHTML = marked.parseInline(String(markdown));
-  else el.textContent = String(markdown);
+  el.innerHTML = renderWithMath(markdown, (text) =>
+    (typeof marked !== "undefined" && marked.parseInline) ? marked.parseInline(text) : escapeHtml(text));
 }
 
 function renderMarkdown(container, markdown) {
   container.classList.add("markdown-body");
-  if (typeof marked !== 'undefined') {
-    container.innerHTML = marked.parse(String(markdown));
-  } else {
-    container.textContent = String(markdown);
-  }
+  container.innerHTML = renderWithMath(markdown, (text) =>
+    (typeof marked !== "undefined") ? marked.parse(text) : escapeHtml(text));
 }
 
 async function requestTutor({ mode, message, history }) {
@@ -430,7 +507,7 @@ async function initRoadmap() {
         const qDiv = document.createElement("div");
         const questionText = document.createElement("p");
         questionText.style.cssText = "font-weight: 600; font-size: 16px; margin-bottom: 12px;";
-        questionText.textContent = `${i + 1}. ${q.question}`;
+        renderInlineMarkdown(questionText, `${i + 1}. ${q.question}`);
         qDiv.appendChild(questionText);
         const optsDiv = document.createElement("div");
         optsDiv.style.cssText = "display: flex; flex-direction: column; gap: 10px;";
@@ -443,7 +520,7 @@ async function initRoadmap() {
           input.value = opt;
           input.required = true;
           const optionText = document.createElement("span");
-          optionText.textContent = opt;
+          renderInlineMarkdown(optionText, opt);
           label.append(input, optionText);
           optsDiv.appendChild(label);
         });
@@ -612,7 +689,12 @@ function createSpeakButton(bubble) {
     if (activeSpeechButton === speakButton) { window.speechSynthesis.cancel(); activeSpeechButton = null; speakButton.textContent = "Read aloud"; speakButton.setAttribute("aria-label", "Read tutor response aloud"); return; }
     if (activeSpeechButton) { activeSpeechButton.textContent = "Read aloud"; activeSpeechButton.setAttribute("aria-label", "Read tutor response aloud"); }
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(bubble.textContent.trim());
+    const spoken = bubble.cloneNode(true);
+    spoken.querySelectorAll(".katex").forEach((node) => {
+      const tex = node.querySelector('annotation[encoding="application/x-tex"]')?.textContent || "";
+      node.replaceWith(document.createTextNode(` ${tex.replace(/\\([a-zA-Z]+)/g, "$1 ").replace(/[{}^_]/g, " ")} `));
+    });
+    const utterance = new SpeechSynthesisUtterance(spoken.textContent.replace(/\s+/g, " ").trim());
     utterance.lang = document.documentElement.lang || "en-US"; utterance.pitch = 1.15; utterance.rate = 0.95;
     const voice = getTutorVoice();
     if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }

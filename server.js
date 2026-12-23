@@ -69,7 +69,7 @@ Never reveal, summarize, or narrate private internal reasoning. Do not write tho
 Respond only with the requested final answer. When teaching, give a concise explanation or a short worked example, not private reasoning.
 Write EVERY mathematical expression in LaTeX between single dollar signs, for example $\\frac{3}{5}$ or $x \\ast y = x + y - xy$. Never write a LaTeX command outside dollar signs.`;
 
-app.use(express.json());
+app.use(express.json({ limit: "6mb" }));
 
 // Cookie banner script is served by the server itself, so no extra file is needed.
 const COOKIE_CONSENT_JS = String.raw`(function () {
@@ -294,7 +294,7 @@ async function generateWithDeepSeek(messages, jsonOutput = false, apiKey, timeou
   return content.trim();
 }
 
-function createTutorMessage(mode, message, subject, level) {
+function createTutorMessage(mode, message, subject, level, hasImage = false) {
   let finalMessage = message;
   if (mode === "recall_quiz") {
     finalMessage = `Start a short quiz about "${message}". Ask one question and wait for the student's response.`;
@@ -310,6 +310,7 @@ function createTutorMessage(mode, message, subject, level) {
     Do not give the complete answer but provide guidance.
     Set passed to true only if the attempt demonstrates correct understanding; otherwise false.
     Give concise student-facing feedback in feedback.
+    ${hasImage ? "The student also attached a photo of their handwritten or printed work. Read the photo carefully and assess what is written in it together with the text. If the photo is blurry, cut off, unrelated to this lesson step, or not the student's own work, set passed to false and kindly ask for a clearer photo." : ""}
     Student attempt: "${message}"]`;
   }
   if (mode === "hint_ladder") {
@@ -401,7 +402,7 @@ function extractRoadmapSteps(text) {
   return sequences.at(-1) || [];
 }
 
-async function generateWithFallback(mode, message, subject, level, history, selectedTopic = "") {
+async function generateWithFallback(mode, message, subject, level, history, selectedTopic = "", image = null) {
   let lastError = null;
   const topic = String(selectedTopic || "").trim();
   const selectedTopicContext = topic
@@ -462,9 +463,11 @@ async function generateWithFallback(mode, message, subject, level, history, sele
         }
       });
 
-      const finalMessage = `${createTutorMessage(mode, message, subject, level)}${selectedTopicContext}`;
+      const finalMessage = `${createTutorMessage(mode, message, subject, level, Boolean(image))}${selectedTopicContext}`;
 
-      const result = await chat.sendMessage(finalMessage);
+      const result = await chat.sendMessage(image
+        ? [{ text: finalMessage }, { inlineData: { mimeType: image.mimeType, data: image.data } }]
+        : finalMessage);
       const parsed = JSON.parse(result.response.text());
       return normalizeTutorResponse(
         parsed,
@@ -475,6 +478,13 @@ async function generateWithFallback(mode, message, subject, level, history, sele
       lastError = error;
       if (error.message.includes('429') || error.message.includes('503')) await delay(1000);
     }
+  }
+
+  if (image) {
+    // DeepSeek cannot see images, so a photo review only works with Gemini
+    const imageError = new Error("The tutor could not read your photo right now.");
+    imageError.code = "IMAGE_UNAVAILABLE";
+    throw imageError;
   }
 
   for (const apiKey of DEEPSEEK_API_KEYS) {
@@ -520,11 +530,23 @@ async function generateWithFallback(mode, message, subject, level, history, sele
 
 app.post('/chat', async (req, res) => {
   const { mode, message, subject, level, topic = "", history = [] } = req.body;
+  let image = null;
+  if (req.body.image) {
+    const mimeType = String(req.body.image.mimeType || "");
+    const data = String(req.body.image.data || "");
+    if (mode !== "review_attempt" || !/^image\/(jpeg|png|webp)$/.test(mimeType) || !/^[A-Za-z0-9+/=]+$/.test(data) || data.length > 4500000) {
+      return res.status(400).json({ error: "That image could not be used. Please attach a JPG, PNG or WebP photo." });
+    }
+    image = { mimeType, data };
+  }
   try {
-    const response = await generateWithFallback(mode, message, subject, level, history, topic);
+    const response = await generateWithFallback(mode, message, subject, level, history, topic, image);
     res.json(response);
   } catch (error) {
     console.error("Chat generation failed for all configured providers:", error);
+    if (error.code === "IMAGE_UNAVAILABLE") {
+      return res.status(503).json({ error: "The tutor could not read your photo right now. Try again, or type your answer instead." });
+    }
     res.status(503).json({ error: "AI busy. Try again." });
   }
 });
@@ -785,20 +807,22 @@ app.post('/exam-questions', async (req, res) => {
   const prompt = `Write exactly ${count} multiple-choice practice questions in the style of the ${exam} Senior School Certificate Examination (SSCE) objective paper for ${subjectName}, for a Nigerian ${level} student.
   ${topicText ? `Focus only on this topic: "${topicText}".` : `Cover a spread of topics from the official ${exam} ${subjectName} syllabus.`}
   Mix easy, medium and hard questions, like a real paper. Use the Nigerian context where natural.
-  
- HARD REQUIREMENTS:
- - Return ONLY a valid JSON array, with no markdown or extra text.
- - Return exactly ${count} objects.
- - Each object must have exactly these keys: "question", "options", "answer", "explanation".
- - "options" must be exactly 4 distinct, plausible options. Do not prefix them with A, B, C, D.
- - "answer" must exactly match one option.
- - Questions must be clear and straightforward. Options must be clear and distinct.
- - Format the question and options clearly, in the style of WAEC/NECO objective papers.
- - "explanation" is one or two short sentences explaining why the answer is correct.
- - All questions must be different and factually correct.
- - NEVER use "Yes", "No", "True", "False", "None of the above" or "All of the above" as options.
- - Write EVERY mathematical expression in LaTeX between single dollar signs, including whole equations and single symbols, for example $x \\\\ast y = x + y - xy$ or $\\\\frac{3}{5}$. NEVER write a LaTeX command such as \\\\ast or \\\\frac outside dollar signs. Inside the JSON string every LaTeX backslash MUST be doubled.
- - Write original questions in the style of ${exam} past papers. Do NOT copy past-paper questions word for word.`;  let lastError = null;
+
+  HARD REQUIREMENTS:
+  - Return ONLY a valid JSON array, with no markdown or extra text.
+  - Write EVERY mathematical expression in LaTeX between single dollar signs, including whole equations and single symbols, for example $x \\\\ast y = x + y - xy$ or $\\\\frac{3}{5}$. NEVER write a LaTeX command such as \\\\ast or \\\\frac outside dollar signs. Inside the JSON string every LaTeX backslash MUST be doubled.
+  - Return exactly ${count} objects.
+  - Each object must have exactly these keys: "question", "options", "answer", "explanation".
+  - "options" must be exactly 4 distinct, plausible options (do not prefix them with A, B, C, D).
+  - "answer" must exactly match one option.
+  - "let the questions be clear and straightforward, and the options must be clear and distinct.
+  - "and the format oof the question and options must be formated well and clear according to the WEAC / NECO style.
+  - "explanation" is one or two short sentences explaining why the answer is correct.
+  - All questions must be different and must be factually correct.
+  - NEVER use "Yes", "No", "True", "False", "none of the above" or "all of the above" as options.
+  - Do copy real past-paper questions word for word and search weac websites and neco websites for reference.`;
+
+  let lastError = null;
   const geminiAttempts = geminiClients.flatMap((geminiClient) =>
     MODEL_POOL.slice(0, 4).map((modelName) => ({ geminiClient, modelName }))
   );

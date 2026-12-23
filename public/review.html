@@ -71,8 +71,18 @@
             <button id="back-to-roadmap" class="btn btn-primary review-back" type="button">Back to my lessons</button>
           </div>
 
+          <div id="review-image-preview" class="review-image-preview" hidden>
+            <img id="review-image-thumb" alt="Photo of your work">
+            <div class="review-image-info"><strong id="review-image-name">Photo attached</strong><small>Show only your work. Keep faces and personal details out of the photo.</small></div>
+            <button id="review-image-remove" class="review-image-remove" type="button" aria-label="Remove photo">&times;</button>
+          </div>
+
           <form id="review-form" class="chat-form">
-            <textarea id="review-answer" class="chat-input chat-textarea" rows="1" placeholder="Explain it in your own words..." required></textarea>
+            <textarea id="review-answer" class="chat-input chat-textarea" rows="1" placeholder="Type your answer or attach a photo..."></textarea>
+            <input id="review-image" type="file" accept="image/*" hidden>
+            <button id="review-attach" class="btn-voice review-attach" type="button" aria-label="Attach a photo of your work" title="Attach a photo of your work">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-8 9"/></svg>
+            </button>
             <button id="review-voice" class="btn-voice" type="button" aria-label="Start voice input" title="Start voice input">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-4 0h8"/></svg>
             </button>

@@ -255,7 +255,7 @@ function renderMarkdown(container, markdown) {
     (typeof marked !== "undefined") ? marked.parse(text) : escapeHtml(text));
 }
 
-async function requestTutor({ mode, message, history }) {
+async function requestTutor({ mode, message, history, image = null }) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 120000);
   let response;
@@ -263,7 +263,7 @@ async function requestTutor({ mode, message, history }) {
     response = await fetch("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ subject: state.subject, level: state.level, topic: state.topic, mode, message, history }),
+      body: JSON.stringify({ subject: state.subject, level: state.level, topic: state.topic, mode, message, history, ...(image ? { image } : {}) }),
       signal: controller.signal
     });
   } catch (error) {
@@ -830,6 +830,30 @@ async function sendChat(message, mode, showUser = true) {
   }
 }
 
+// Shrinks a photo in the browser so it uploads fast: longest side 1400px, JPEG.
+function prepareImage(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !/^image\//.test(file.type)) return reject(new Error("Please choose an image file."));
+    if (file.size > 15 * 1024 * 1024) return reject(new Error("That photo is too large. Choose one under 15 MB."));
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+      resolve({ dataUrl, mimeType: "image/jpeg", data: dataUrl.split(",")[1], name: file.name || "Photo" });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That file could not be read as a photo.")); };
+    img.src = url;
+  });
+}
+
 async function initReview() {
   if (!state.topic || !state.steps.length) { window.location.assign("/"); return; }
 
@@ -837,9 +861,26 @@ async function initReview() {
   const step = state.steps[state.activeStep];
   $("#review-course-context").textContent = `${getSubjectLabel(state.subject)} · ${state.level || "Class level not set"} · ${state.topic}`;
 
-  const addReviewMessage = (role, text) => {
+  const attachBtn = $("#review-attach"), imageInput = $("#review-image"), preview = $("#review-image-preview"), thumb = $("#review-image-thumb"), imageName = $("#review-image-name"), imageRemove = $("#review-image-remove");
+  let pendingImage = null;
+
+  const clearImage = () => { pendingImage = null; imageInput.value = ""; preview.hidden = true; thumb.removeAttribute("src"); };
+  attachBtn.addEventListener("click", () => imageInput.click());
+  imageRemove.addEventListener("click", clearImage);
+  imageInput.addEventListener("change", async () => {
+    const file = imageInput.files && imageInput.files[0];
+    if (!file) return;
+    status.textContent = "Preparing your photo...";
+    try {
+      pendingImage = await prepareImage(file);
+      thumb.src = pendingImage.dataUrl; imageName.textContent = pendingImage.name; preview.hidden = false; status.textContent = "";
+    } catch (error) { clearImage(); status.textContent = error.message; }
+  });
+
+  const addReviewMessage = (role, text, imageUrl = "") => {
     const row = document.createElement("div"); row.className = `message ${role}`;
     const bubble = document.createElement("div"); bubble.className = "chat-bubble"; renderMarkdown(bubble, text);
+    if (imageUrl) { const pic = document.createElement("img"); pic.className = "review-attached-photo"; pic.alt = "Photo of your work"; pic.src = imageUrl; bubble.prepend(pic); }
     row.append(bubble); if (role === "tutor") row.append(createSpeakButton(bubble));
     log.append(row); log.scrollTop = log.scrollHeight; return row;
   };
@@ -851,7 +892,7 @@ async function initReview() {
 
   const goToDrill = () => { state.autoDrill = true; saveState(); window.location.assign("/roadmap"); };
 
-  const setBusy = (busy) => { submit.disabled = busy; voice.disabled = busy; answer.disabled = busy; };
+  const setBusy = (busy) => { submit.disabled = busy; voice.disabled = busy; answer.disabled = busy; attachBtn.disabled = busy; imageRemove.disabled = busy; };
 
   addReviewMessage("tutor", `**Submit step ${state.activeStep + 1}: ${step}**\n\nExplain the concept in your own words or paste your completed attempt. I'll check it before you move on.`);
 
@@ -872,19 +913,21 @@ async function initReview() {
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const attempt = answer.value.trim();
-    if (!attempt) { status.textContent = "Please write an explanation or completed attempt first."; answer.focus(); return; }
+    const typed = answer.value.trim();
+    const photo = pendingImage;
+    if (!typed && !photo) { status.textContent = "Please write an explanation, or attach a photo of your work."; answer.focus(); return; }
+    const attempt = typed || "(The student attached a photo of their work and wrote no text.)";
 
-    addReviewMessage("user", attempt); answer.value = ""; autoGrow(); setBusy(true);
-    status.textContent = "The tutor is reviewing your work...";
+    addReviewMessage("user", typed || "*Photo of my work*", photo ? photo.dataUrl : ""); answer.value = ""; autoGrow(); clearImage(); setBusy(true);
+    status.textContent = photo ? "The tutor is reading your photo..." : "The tutor is reviewing your work...";
 
     try {
-      const result = await requestTutor({ mode: "review_attempt", message: `[Current Lesson Step: ${step}]\n\nStudent submission: ${attempt}`, history: state.history });
+      const result = await requestTutor({ mode: "review_attempt", message: `[Current Lesson Step: ${step}]\n\nStudent submission: ${attempt}`, history: state.history, image: photo ? { mimeType: photo.mimeType, data: photo.data } : null });
       if (typeof result.passed !== "boolean") throw new Error("The tutor returned an invalid review.");
 
       if (!Array.isArray(state.reviewPassed)) state.reviewPassed = [];
       state.reviewPassed[state.activeStep] = result.passed;
-      state.history.push({ role: "user", content: `Compulsory review submission for "${step}": ${attempt}` }, { role: "assistant", content: result.reply });
+      state.history.push({ role: "user", content: `Compulsory review submission for "${step}": ${attempt}${photo && typed ? " (with a photo of their work)" : ""}` }, { role: "assistant", content: result.reply });
       saveState();
 
       if (result.passed) {

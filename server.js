@@ -777,6 +777,7 @@ app.post('/exam-questions', async (req, res) => {
   - Each object must have exactly these keys: "question", "options", "answer", "explanation".
   - "options" must be exactly 4 distinct, plausible options (do not prefix them with A, B, C, D).
   - "answer" must exactly match one option.
+  - "let the questions be clear and straightforward, and the options must be clear and distinct.
   - "and the format oof the question and options must be formated well and clear according to the WEAC / NECO style.
   - "explanation" is one or two short sentences explaining why the answer is correct.
   - All questions must be different and must be factually correct.

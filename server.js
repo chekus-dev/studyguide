@@ -780,7 +780,7 @@ app.post('/exam-questions', async (req, res) => {
   - "explanation" is one or two short sentences explaining why the answer is correct.
   - All questions must be different and must be factually correct.
   - NEVER use "Yes", "No", "True", "False", "none of the above" or "all of the above" as options.
-  - Do not copy real past-paper questions word for word; write original questions.`;
+  - Do copy real past-paper questions word for word and search weac websites and neco websites for reference.`;
 
   let lastError = null;
   const geminiAttempts = geminiClients.flatMap((geminiClient) =>

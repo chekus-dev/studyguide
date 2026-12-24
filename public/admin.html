@@ -16,6 +16,9 @@
   input{background:#19191d;color:#eee;border:1px solid #333;border-radius:8px;padding:8px;margin:8px 0;width:100%;max-width:320px}
   th,td{text-align:left;padding:10px;border-bottom:1px solid #26262b;white-space:nowrap}
   .on{color:#34d399}
+  td.detail .q{border-left:3px solid #d4d820;padding:4px 10px;margin:10px 0}
+  td.detail .bad{color:#f87171} td.detail .good{color:#34d399} td.detail .why{color:#aaa}
+  td.detail summary{cursor:pointer;color:#d4d820;margin-top:6px}
   td.detail{white-space:pre-wrap;min-width:340px;max-width:640px;vertical-align:top}
   button{background:#d4d820;color:#111;border:0;border-radius:8px;padding:8px 12px;font-weight:600;cursor:pointer}
   form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -92,6 +95,43 @@
     $("lessons").scrollIntoView();
   }
 
+  var opened = new Set();
+  // Tidies maths symbols and shows <u>underlines</u>. Everything else stays plain text.
+  function rich(el, text) {
+    var clean = String(text).replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)")
+      .replace(/\\sqrt\{([^{}]*)\}/g, "\u221a($1)").replace(/\\times/g, "\u00d7").replace(/\\div/g, "\u00f7")
+      .replace(/\$([^$\n]+)\$/g, "$1");
+    clean.split(/(<u>[\s\S]*?<\/u>)/i).forEach(function (part) {
+      var m = part.match(/^<u>([\s\S]*)<\/u>$/i);
+      if (m) { var u = document.createElement("u"); u.textContent = m[1]; el.append(u); }
+      else if (part) el.append(part);
+    });
+    return el;
+  }
+  function line(parent, text, cls) {
+    var d = document.createElement("div"); if (cls) d.className = cls; parent.append(rich(d, text)); return d;
+  }
+  function renderDetail(td, detail) {
+    td.replaceChildren();
+    var parts = String(detail).split(/\n(?=Q\d+: )/);
+    parts[0].split("\n").forEach(function (t) { line(td, t); });
+    if (parts.length < 2) return;
+    var box = document.createElement("details");
+    var sum = document.createElement("summary"); sum.textContent = "Show missed questions (" + (parts.length - 1) + ")"; box.append(sum);
+    box.open = opened.has(detail);
+    box.addEventListener("toggle", function () { if (box.open) opened.add(detail); else opened.delete(detail); });
+    parts.slice(1).forEach(function (block) {
+      var q = document.createElement("div"); q.className = "q";
+      block.split("\n").forEach(function (t) {
+        var s = t.trim();
+        var cls = s.indexOf("Chose:") === 0 ? "bad" : s.indexOf("Correct:") === 0 ? "good" : s.indexOf("Why:") === 0 ? "why" : "";
+        line(q, s, cls);
+      });
+      box.append(q);
+    });
+    td.append(box);
+  }
+
   async function load() {
     var s = await sb.auth.getSession();
     if (!s.data.session) { $("msg").textContent = "Sign in on the dashboard first, then reopen this page."; return; }
@@ -155,7 +195,7 @@
     act.data.forEach(function (a) {
       var tr = document.createElement("tr");
       [fmt(a.at), a.full_name || "-", a.email, a.action, a.detail || ""].forEach(function (v) {
-        var td = document.createElement("td"); td.textContent = v; if (tr.cells.length === 4) td.className = "detail"; tr.append(td);
+        var td = document.createElement("td"); td.textContent = v; if (tr.cells.length === 4) { td.className = "detail"; renderDetail(td, v); } tr.append(td);
       });
       if (isBoss) {
         var del = document.createElement("button"); del.textContent = "Delete";

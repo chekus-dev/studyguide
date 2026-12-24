@@ -30,9 +30,16 @@
 <ul id="schools"></ul>
 <div class="cards" id="cards"></div>
 <div class="wrap"><table id="table" hidden>
-  <thead><tr><th>Full name</th><th>Email</th><th>School</th><th>Parent consent</th><th>Status</th><th>Last seen</th><th>Class</th><th>Lessons</th><th>Steps done</th><th>Joined</th><th></th></tr></thead>
+  <thead><tr><th>Full name</th><th>Email</th><th>School</th><th>Parent consent</th><th>Status</th><th>Last seen</th><th>Class</th><th>Lessons</th><th>Steps done</th><th>Joined</th><th></th><th></th></tr></thead>
   <tbody id="rows"></tbody>
 </table></div>
+<div id="lessons" hidden>
+<h2 id="lessonsTitle"></h2>
+<div class="wrap"><table>
+  <thead><tr><th>Subject</th><th>Topic</th><th>Class</th><th>Steps passed</th><th>Last worked on</th></tr></thead>
+  <tbody id="lessonRows"></tbody>
+</table></div>
+</div>
 <h2>Activity (latest 500)</h2>
 <input id="search" placeholder="Filter by name, email or action">
 <div class="wrap"><table>
@@ -67,6 +74,22 @@
     e.preventDefault();
     if (await run("set_teacher", { p_email: $("teacherEmail").value, p_code: $("teacherCode").value })) e.target.reset();
   });
+
+  async function showLessons(u) {
+    var r = await sb.rpc("student_lessons", { p_user: u.user_id });
+    if (r.error) { window.alert(r.error.message); return; }
+    $("lessonsTitle").textContent = "Lessons: " + (u.full_name || u.email) + (r.data.length ? "" : " (none yet)");
+    $("lessonRows").replaceChildren();
+    r.data.forEach(function (l) {
+      var tr = document.createElement("tr");
+      [(l.subject || "-").replace(/_/g, " "), l.topic || "-", l.class || "-", l.steps_done + " of " + l.steps_total, fmt(l.updated)].forEach(function (v) {
+        var td = document.createElement("td"); td.textContent = v; tr.append(td);
+      });
+      $("lessonRows").append(tr);
+    });
+    $("lessons").hidden = false;
+    $("lessons").scrollIntoView();
+  }
 
   async function load() {
     var s = await sb.auth.getSession();
@@ -106,6 +129,9 @@
         });
         var cell = document.createElement("td"); cell.append(del); tr.append(cell);
       }
+      var view = document.createElement("button"); view.textContent = "View lessons";
+      view.addEventListener("click", function () { showLessons(u); });
+      var viewCell = document.createElement("td"); viewCell.append(view); tr.append(viewCell);
       $("rows").append(tr);
     });
     $("cards").replaceChildren();

@@ -122,8 +122,15 @@
 
   // ---------- full name + activity log for the admin panel ----------
   var askedName = false;
+  var visitLogged = false;
   function onSignedIn() {
     if (!session) return;
+    if (!visitLogged) {
+      visitLogged = true;
+      var names = { dashboard: "Dashboard", roadmap: "My Lessons", tutor: "AI Tutor", review: "Review Work", videos: "Video Lessons", exam: "Exam Practice", help: "Help" };
+      var here = names[location.pathname.slice(1)];
+      if (here) logActivity("Opened page", here);
+    }
     try {
       var key = "sg-opened-" + session.user.id;
       if (!sessionStorage.getItem(key)) { sessionStorage.setItem(key, "1"); logActivity("Opened StudyGuide"); }

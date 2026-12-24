@@ -160,7 +160,7 @@
         logActivity(body.mode === "roadmap" ? "Created a lesson plan" : "Asked the AI tutor", about(body) + "\nTutor reply: " + (d.reply || ""));
       }
     }).catch(function () {});
-    else if (path === "/drill") logActivity("Started a practice drill", about(body));
+    else if (path === "/drill") { lastDrill = about(body); logActivity("Started a practice drill", lastDrill); }
     else if (path === "/exam-questions") logActivity("Started exam practice", [body.exam, about(body)].filter(Boolean).join(" "));
     else if (path === "/exam-mark") response.clone().json().then(function (d) {
       var missed = (d.results || []).map(function (r, i) {
@@ -185,6 +185,19 @@
     request.then(function (response) { if (session && response.ok) track(input, init, response); }).catch(function () {});
     return request;
   };
+
+  // ---------- drill pass or fail ----------
+  var lastDrill = "";
+  (function watchDrill() {
+    var box = document.getElementById("drill-result");
+    if (!box) return;
+    new MutationObserver(function () {
+      var text = box.textContent || "";
+      var passed = text.match(/passed with (\d+\/\d+)/i), failed = text.match(/You got (\d+\/\d+)/i);
+      if (passed) logActivity("Passed drill", lastDrill + "\nScore: " + passed[1]);
+      else if (failed) logActivity("Failed drill", lastDrill + "\nScore: " + failed[1]);
+    }).observe(box, { childList: true, characterData: true, subtree: true });
+  })();
 
   // ---------- library ----------
   function loadLib() {

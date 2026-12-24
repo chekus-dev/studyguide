@@ -114,7 +114,7 @@
 
   // ---------- "online now" ping for the admin panel ----------
   function ping() {
-    if (!sb || !session || document.visibilityState !== "visible") return;
+    if (!sb || !session) return;
     sb.rpc("ping_presence").then(function (r) { if (r.error) console.warn("Presence ping failed:", r.error.message); });
   }
   setInterval(ping, 120000);

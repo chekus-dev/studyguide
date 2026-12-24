@@ -1274,6 +1274,12 @@ app.get('/video-search', async (req, res) => {
   });
 });
 
+// ---------- admin panel (data is protected by Supabase, see admin.sql) ----------
+app.get('/admin-config', (req, res) => {
+  res.json({ url: process.env.SUPABASE_URL, anonKey: process.env.SUPABASE_ANON_KEY });
+});
+app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
+
 // Catch-all: Any unknown URL loads the Dashboard
 app.use((req, res) => {
   if (path.extname(req.path)) return res.status(404).send('Not found');

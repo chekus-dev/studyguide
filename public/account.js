@@ -112,6 +112,14 @@
     if (document.visibilityState === "hidden" && session && ready) { clearTimeout(pushTimer); push().catch(function () {}); }
   });
 
+  // ---------- "online now" ping for the admin panel ----------
+  function ping() {
+    if (!sb || !session || document.visibilityState !== "visible") return;
+    sb.rpc("ping_presence").then(function (r) { if (r.error) console.warn("Presence ping failed:", r.error.message); });
+  }
+  setInterval(ping, 120000);
+  document.addEventListener("visibilitychange", ping);
+
   // ---------- library ----------
   function loadLib() {
     if (sb) return Promise.resolve(sb);
@@ -120,6 +128,7 @@
         sb = window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
         sb.auth.onAuthStateChange(function (event, s) {
           session = s;
+          if (s && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) setTimeout(ping, 0);
           if (event === "PASSWORD_RECOVERY") openModal("newpass");
           if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "TOKEN_REFRESHED") renderBox();
           if (event === "SIGNED_IN" && !ready && !syncing) setTimeout(function () { pull().catch(function (e) { console.error("StudyGuide sync failed:", e); setStatus("Could not sync"); }); }, 0);
@@ -223,7 +232,7 @@
       toggle.addEventListener("click", function () { openModal(signup ? "signin" : "signup"); });
       links.append(toggle); if (!signup) links.append(forgot);
       card.append(google, or, form, links, msg);
-      card.append(el("p", "account-fine", "We store your email and your study progress to sync them. Nothing is sold or shared."));
+      card.append(el("p", "account-fine", "We store your email and your study progress to sync them. Nothing is sold or shared. The StudyGuide admin can see your email, progress and when you were last active."));
     }
     modal.append(card); document.body.append(modal); document.body.classList.add("account-modal-open");
     (mode === "newpass" ? pass.input : email.input).focus();

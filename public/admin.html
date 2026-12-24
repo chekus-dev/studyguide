@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin | StudyGuide</title>
+<style>
+  body{margin:0;padding:24px;background:#0b0b0d;color:#eee;font:15px system-ui,sans-serif}
+  h1{color:#d4d820}
+  .cards{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
+  .card{background:#19191d;border-radius:12px;padding:14px 20px;min-width:120px}
+  .card b{display:block;font-size:28px;color:#d4d820}
+  .wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:10px;border-bottom:1px solid #26262b;white-space:nowrap}
+  .on{color:#34d399}
+</style>
+</head>
+<body>
+<h1>StudyGuide Admin</h1>
+<p id="msg">Loading...</p>
+<div class="cards" id="cards"></div>
+<div class="wrap"><table id="table" hidden>
+  <thead><tr><th>Email</th><th>Status</th><th>Last seen</th><th>Class</th><th>Lessons</th><th>Steps done</th><th>Joined</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table></div>
+<script src="/vendor/supabase-js-2.121.0.js"></script>
+<script>
+(async function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var fmt = function (t) { return t ? new Date(t).toLocaleString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" }) : "-"; };
+  var day = function (t) { return new Date(t).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }); };
+  var cfg = await (await fetch("/admin-config")).json();
+  var sb = window.supabase.createClient(cfg.url, cfg.anonKey);
+
+  async function load() {
+    var s = await sb.auth.getSession();
+    if (!s.data.session) { $("msg").textContent = "Sign in on the dashboard first, then reopen this page."; return; }
+    var res = await sb.rpc("admin_users");
+    if (res.error) {
+      $("cards").replaceChildren(); $("rows").replaceChildren(); $("table").hidden = true;
+      $("msg").textContent = res.error.code === "42501" ? "Not allowed." : "Error: " + res.error.message;
+      return;
+    }
+    var now = Date.now(), online = 0, today = 0, week = 0;
+    $("rows").replaceChildren();
+    res.data.forEach(function (u) {
+      var seen = u.last_seen ? Date.parse(u.last_seen) : 0;
+      var isOn = now - seen < 5 * 60000;
+      if (isOn) online++;
+      if (seen && day(seen) === day(now)) today++;
+      if (now - seen < 7 * 86400000) week++;
+      var tr = document.createElement("tr");
+      [u.email, isOn ? "Online" : "Offline", fmt(u.last_seen), u.class || "-", u.lessons, u.steps_done, fmt(u.joined)].forEach(function (v, i) {
+        var td = document.createElement("td"); td.textContent = v; if (i === 1 && isOn) td.className = "on"; tr.append(td);
+      });
+      $("rows").append(tr);
+    });
+    $("cards").replaceChildren();
+    [["Online now", online], ["Active today", today], ["Active in 7 days", week], ["Total users", res.data.length]].forEach(function (c) {
+      var d = document.createElement("div"); d.className = "card";
+      var b = document.createElement("b"); b.textContent = c[1];
+      d.append(b, c[0]); $("cards").append(d);
+    });
+    $("table").hidden = false;
+    $("msg").textContent = "Updated " + fmt(Date.now());
+  }
+  await load();
+  setInterval(load, 60000);
+})().catch(function (e) { document.getElementById("msg").textContent = "Error: " + e.message; });
+</script>
+</body>
+</html>

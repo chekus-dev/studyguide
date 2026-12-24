@@ -51,14 +51,22 @@ function cameFromInsideApp(req) {
   }
 }
 
+// Optional sign-in with Supabase. The anon key is public by design; data is protected by row level security (see supabase-setup.sql).
+const SUPABASE_URL = String(process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+const SUPABASE_ANON_KEY = String(process.env.SUPABASE_ANON_KEY || "").trim();
+const AUTH_ENABLED = /^https:\/\/[^\s/]+$/.test(SUPABASE_URL) && SUPABASE_ANON_KEY.length > 20;
+
 // Sends an HTML page with the cookie banner script added.
 function sendPage(res, file) {
   fs.readFile(path.join(__dirname, "public", file), "utf8", (err, html) => {
     if (err) return res.status(404).send("Page not found");
-    const tag = '<script src="/cookie-consent.js" defer></script>';
-    if (!html.includes("cookie-consent.js")) {
-      html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${tag}</body>`) : html + tag;
+    let tags = html.includes("cookie-consent.js") ? "" : '<script src="/cookie-consent.js" defer></script>';
+    // Optional accounts: only injected when Supabase is configured, and never on the landing page
+    if (AUTH_ENABLED && file !== "landing.html" && !html.includes("account.js")) {
+      const cfg = JSON.stringify({ url: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY }).replace(/</g, "\\u003c");
+      tags += `<script>window.SG_AUTH=${cfg};</script><script src="/account.js" defer></script>`;
     }
+    if (tags) html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${tags}</body>`) : html + tags;
     res.type("html").send(html);
   });
 }

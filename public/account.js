@@ -1,0 +1,279 @@
+/* StudyGuide accounts: optional sign-in (email/password or Google) with Supabase,
+   and syncing of study progress across devices. Guests keep working exactly as before.
+   The server only injects this file when SUPABASE_URL and SUPABASE_ANON_KEY are set. */
+(function () {
+  "use strict";
+  var cfg = window.SG_AUTH;
+  if (!cfg || !cfg.url || !cfg.anonKey) return;
+
+  var VENDOR = "/vendor/supabase-js-2.121.0.js";
+  var SYNC_META = "study-guide-sync";
+  var SYNCED = ["study-guide-state", "study-guide-courses", "study-guide-exam-prefs", "study-guide-subject"];
+  var sb = null, session = null, ready = false, syncing = false, pushTimer = null, applying = false, statusText = "";
+  var origSetItem = Storage.prototype.setItem;
+
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function read(key) { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return null; } }
+  function hasStoredSession() { try { return Object.keys(localStorage).some(function (k) { return /^sb-.+-auth-token$/.test(k); }); } catch (e) { return false; } }
+
+  // ---------- local data <-> one JSON blob ----------
+  function collect() {
+    var state = read("study-guide-state");
+    if (state) state.busy = false;
+    var courses = read("study-guide-courses");
+    return {
+      state: state,
+      courses: Array.isArray(courses) ? courses.map(function (c) { return Object.assign({}, c, { busy: false }); }) : [],
+      examPrefs: read("study-guide-exam-prefs"),
+      subject: localStorage.getItem("study-guide-subject")
+    };
+  }
+  function hasData(d) { return Boolean((d.state && d.state.topic) || (d.courses && d.courses.length)); }
+  function hash(obj) {
+    var s = JSON.stringify(obj), h = 5381;
+    for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return String(h);
+  }
+  function setLocal(d) {
+    applying = true;
+    try {
+      if (d.state) origSetItem.call(localStorage, "study-guide-state", JSON.stringify(d.state));
+      origSetItem.call(localStorage, "study-guide-courses", JSON.stringify(d.courses || []));
+      if (d.examPrefs) origSetItem.call(localStorage, "study-guide-exam-prefs", JSON.stringify(d.examPrefs));
+      if (d.subject) origSetItem.call(localStorage, "study-guide-subject", d.subject);
+    } finally { applying = false; }
+  }
+  function getMeta() { return read(SYNC_META) || null; }
+  function setMeta(m) { origSetItem.call(localStorage, SYNC_META, JSON.stringify(m)); }
+
+  function merge(local, remote) {
+    var byId = {};
+    (remote.courses || []).concat(local.courses || []).forEach(function (c) {
+      var id = c.courseId || JSON.stringify([c.topic, c.subject, c.level]);
+      var have = byId[id];
+      if (!have || Date.parse(c.updatedAt || 0) >= Date.parse(have.updatedAt || 0)) byId[id] = c;
+    });
+    var courses = Object.keys(byId).map(function (k) { return byId[k]; })
+      .sort(function (a, b) { return Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0); });
+    var newest = courses[0];
+    var state = newest ? Object.assign({}, newest, { busy: false }) : (remote.state || local.state);
+    return { state: state, courses: courses, examPrefs: local.examPrefs || remote.examPrefs, subject: local.subject || remote.subject };
+  }
+
+  // ---------- sync ----------
+  function setStatus(text) { statusText = text; var s = $("#account-sync"); if (s) s.textContent = text; }
+
+  async function push() {
+    if (!sb || !session) return;
+    var data = collect();
+    if (!hasData(data)) return;
+    setStatus("Saving...");
+    var res = await sb.from("user_data").upsert({ user_id: session.user.id, data: data }).select("updated_at").single();
+    if (res.error) { console.error("StudyGuide save failed:", res.error); setStatus("Could not save" + (res.error.code ? " (" + res.error.code + ")" : "") + ". Will retry."); return; }
+    setMeta({ hash: hash(data), at: res.data.updated_at });
+    setStatus("Progress saved");
+  }
+  function schedulePush() {
+    if (!ready || !session || applying) return;
+    clearTimeout(pushTimer); setStatus("Saving...");
+    pushTimer = setTimeout(function () { push().catch(function (e) { console.error("StudyGuide save failed:", e); setStatus("Offline. Will retry."); }); }, 1500);
+  }
+  async function pull() {
+    if (!sb || !session || syncing) return;
+    syncing = true;
+    try {
+      setStatus("Syncing...");
+      var res = await sb.from("user_data").select("data, updated_at").eq("user_id", session.user.id).maybeSingle();
+      if (res.error) { console.error("StudyGuide sync failed:", res.error); setStatus("Could not sync" + (res.error.code ? " (" + res.error.code + ")" : "")); return; }
+      var local = collect(), meta = getMeta(), remote = res.data;
+      var localChanged = hasData(local) && (!meta || meta.hash !== hash(local));
+      if (!remote) { if (hasData(local)) await push(); else setStatus("Progress saved"); return; }
+      var remoteChanged = !meta || meta.at !== remote.updated_at;
+      if (!localChanged && !remoteChanged) { setStatus("Progress saved"); return; }
+      if (localChanged && !remoteChanged) { await push(); return; }
+      var next = localChanged ? merge(local, remote.data || {}) : (remote.data || {});
+      setLocal(next);
+      setMeta({ hash: hash(collect()), at: remote.updated_at });
+      if (localChanged) { var back = await sb.from("user_data").upsert({ user_id: session.user.id, data: collect() }).select("updated_at").single(); if (!back.error) setMeta({ hash: hash(collect()), at: back.data.updated_at }); }
+      try { sessionStorage.setItem("sg-synced-toast", "1"); } catch (e) {}
+      location.reload();
+    } finally { syncing = false; ready = true; }
+  }
+
+  // Watch writes to the synced keys so changes are pushed shortly after.
+  Storage.prototype.setItem = function (key, value) {
+    origSetItem.call(this, key, value);
+    if (this === localStorage && SYNCED.indexOf(key) !== -1) schedulePush();
+  };
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden" && session && ready) { clearTimeout(pushTimer); push().catch(function () {}); }
+  });
+
+  // ---------- library ----------
+  function loadLib() {
+    if (sb) return Promise.resolve(sb);
+    return new Promise(function (resolve, reject) {
+      function make() {
+        sb = window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+        sb.auth.onAuthStateChange(function (event, s) {
+          session = s;
+          if (event === "PASSWORD_RECOVERY") openModal("newpass");
+          if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "TOKEN_REFRESHED") renderBox();
+          if (event === "SIGNED_IN" && !ready && !syncing) setTimeout(function () { pull().catch(function (e) { console.error("StudyGuide sync failed:", e); setStatus("Could not sync"); }); }, 0);
+        });
+        resolve(sb);
+      }
+      if (window.supabase && window.supabase.createClient) return make();
+      var s = document.createElement("script"); s.src = VENDOR; s.onload = make;
+      s.onerror = function () { reject(new Error("Could not load the sign-in service. Check your internet and try again.")); };
+      document.head.appendChild(s);
+    });
+  }
+
+  // ---------- sidebar box ----------
+  var box = null;
+  function renderBox() {
+    var side = $(".sidebar");
+    if (!side) return;
+    if (!box) { box = el("div", "account-box"); side.append(box); }
+    box.replaceChildren(); box.classList.remove("is-user", "is-open");
+    if (!session) {
+      var btn = el("button", "account-signin"); btn.type = "button";
+      btn.append(el("strong", "", "Sign in"), el("small", "", "Save your progress on any device"));
+      btn.addEventListener("click", function () { openModal("signin"); });
+      box.append(btn);
+      return;
+    }
+    var email = (session.user && session.user.email) || "Your account";
+    box.classList.add("is-user");
+    var avatar = el("button", "account-avatar", email.charAt(0).toUpperCase()); avatar.type = "button";
+    avatar.setAttribute("aria-label", "Account menu");
+    avatar.addEventListener("click", function () { box.classList.toggle("is-open"); });
+    var menu = el("div", "account-menu"); menu.append(el("strong", "", email));
+    var sync = el("small", "", statusText || "Progress saved"); sync.id = "account-sync"; menu.append(sync);
+    var out = el("button", "account-signout", "Sign out"); out.type = "button"; out.addEventListener("click", signOut);
+    menu.append(out); box.append(avatar, menu);
+  }
+
+  async function signOut() {
+    if (!window.confirm("Sign out? Your progress stays saved in your account and is removed from this device.")) return;
+    try { clearTimeout(pushTimer); await push(); } catch (e) {}
+    await sb.auth.signOut();
+    SYNCED.concat([SYNC_META]).forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+    location.assign("/dashboard");
+  }
+
+  // ---------- modal ----------
+  var modal = null;
+  function closeModal() { if (modal) { modal.remove(); modal = null; document.body.classList.remove("account-modal-open"); } }
+  function friendly(err) {
+    var m = String((err && err.message) || err || "");
+    if (/invalid login/i.test(m)) return "Wrong email or password.";
+    if (/email not confirmed/i.test(m)) return "Please confirm your email first. Check your inbox.";
+    if (/rate limit|too many/i.test(m)) return "Too many tries. Please wait a few minutes and try again.";
+    if (/password should be/i.test(m)) return "Choose a stronger password (at least 8 characters).";
+    if (/network|failed to fetch/i.test(m)) return "No connection. Check your internet and try again.";
+    return m || "Something went wrong. Please try again.";
+  }
+
+  function openModal(mode) {
+    closeModal();
+    modal = el("div", "account-modal");
+    modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
+    var card = el("div", "account-card"); card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
+    var close = el("button", "account-close", "\u00d7"); close.type = "button"; close.setAttribute("aria-label", "Close"); close.addEventListener("click", closeModal);
+    var title = el("h3"); var sub = el("p", "account-sub");
+    var msg = el("p", "account-msg"); msg.setAttribute("role", "status");
+    card.append(close, title, sub);
+
+    var form = el("form", "account-form"); form.noValidate = true;
+    function field(label, type, name, auto) {
+      var wrap = el("label", "account-field"); wrap.append(el("span", "", label));
+      var input = document.createElement("input"); input.type = type; input.name = name; input.autocomplete = auto; input.required = true;
+      wrap.append(input); return { wrap: wrap, input: input };
+    }
+    var email = field("Email", "email", "email", "email");
+    var pass = field("Password", "password", "password", mode === "signup" ? "new-password" : "current-password");
+    var submit = el("button", "btn btn-primary account-submit"); submit.type = "submit";
+    form.append(email.wrap, pass.wrap, submit);
+
+    var google = el("button", "btn btn-outline account-google"); google.type = "button";
+    google.append(el("span", "account-g", "G"), document.createTextNode("Continue with Google"));
+    var or = el("div", "account-or", "or");
+    var links = el("div", "account-links");
+    var toggle = el("button", "account-link"); toggle.type = "button";
+    var forgot = el("button", "account-link", "Forgot password?"); forgot.type = "button";
+
+    function busy(b) { submit.disabled = b; google.disabled = b; }
+    function say(text, bad) { msg.textContent = text; msg.className = "account-msg" + (bad ? " is-error" : " is-ok"); }
+
+    if (mode === "newpass") {
+      title.textContent = "Set a new password"; sub.textContent = "Choose a new password for your account.";
+      email.wrap.hidden = true; email.input.required = false; submit.textContent = "Save password";
+      card.append(form, msg);
+    } else {
+      var signup = mode === "signup";
+      title.textContent = signup ? "Create your account" : "Sign in";
+      sub.textContent = "Save your progress and continue on any device. Guests can keep using StudyGuide without an account.";
+      submit.textContent = signup ? "Create account" : "Sign in";
+      toggle.textContent = signup ? "I already have an account" : "Create an account";
+      toggle.addEventListener("click", function () { openModal(signup ? "signin" : "signup"); });
+      links.append(toggle); if (!signup) links.append(forgot);
+      card.append(google, or, form, links, msg);
+      card.append(el("p", "account-fine", "We store your email and your study progress to sync them. Nothing is sold or shared."));
+    }
+    modal.append(card); document.body.append(modal); document.body.classList.add("account-modal-open");
+    (mode === "newpass" ? pass.input : email.input).focus();
+
+    google.addEventListener("click", async function () {
+      busy(true); say("Opening Google...");
+      try { await loadLib(); var r = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + "/dashboard" } }); if (r.error) throw r.error; }
+      catch (e) { say(friendly(e), true); busy(false); }
+    });
+    forgot.addEventListener("click", async function () {
+      var addr = email.input.value.trim();
+      if (!addr) { say("Type your email above first, then tap Forgot password.", true); email.input.focus(); return; }
+      busy(true);
+      try { await loadLib(); var r = await sb.auth.resetPasswordForEmail(addr, { redirectTo: location.origin + "/dashboard" }); if (r.error) throw r.error; say("If that email has an account, a reset link is on its way."); }
+      catch (e) { say(friendly(e), true); } finally { busy(false); }
+    });
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      var addr = email.input.value.trim(), pw = pass.input.value;
+      if (mode !== "newpass" && !/^\S+@\S+\.\S+$/.test(addr)) { say("Enter a valid email address.", true); email.input.focus(); return; }
+      if (mode !== "signin" && pw.length < 8) { say("Use at least 8 characters for your password.", true); pass.input.focus(); return; }
+      if (!pw) { say("Enter your password.", true); pass.input.focus(); return; }
+      busy(true); say("Please wait...");
+      try {
+        await loadLib();
+        if (mode === "newpass") {
+          var u = await sb.auth.updateUser({ password: pw }); if (u.error) throw u.error;
+          say("Password updated."); setTimeout(closeModal, 1200);
+        } else if (mode === "signup") {
+          var s = await sb.auth.signUp({ email: addr, password: pw, options: { emailRedirectTo: location.origin + "/dashboard" } });
+          if (s.error) throw s.error;
+          if (s.data && s.data.session) { closeModal(); } else { say("Almost done. Open the email we sent you and confirm your address, then sign in."); }
+        } else {
+          var r = await sb.auth.signInWithPassword({ email: addr, password: pw }); if (r.error) throw r.error;
+          closeModal();
+        }
+      } catch (e) { say(friendly(e), true); } finally { busy(false); }
+    });
+  }
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeModal(); });
+
+  // ---------- start ----------
+  async function start() {
+    renderBox();
+    try { if (sessionStorage.getItem("sg-synced-toast")) { sessionStorage.removeItem("sg-synced-toast"); if (typeof showToast === "function") showToast("Your saved progress was loaded.", "success"); } } catch (e) {}
+    var oauthReturn = /[#?&](access_token|code|error_description)=/.test(location.hash + location.search);
+    if (!hasStoredSession() && !oauthReturn) return;   // guests: do not load the library at all
+    try { await loadLib(); } catch (e) { return; }
+    var got = await sb.auth.getSession();
+    session = got.data && got.data.session;
+    renderBox();
+    if (session) { try { await pull(); } catch (e) { setStatus("Could not sync"); } finally { ready = true; } }
+  }
+  start();
+})();

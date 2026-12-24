@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Admin | StudyGuide</title>
+<title>School admin | StudyGuide</title>
 <style>
   body{margin:0;padding:24px;background:#0b0b0d;color:#eee;font:15px system-ui,sans-serif}
   h1{color:#d4d820}
@@ -13,17 +13,31 @@
   .card b{display:block;font-size:28px;color:#d4d820}
   .wrap{overflow-x:auto}
   table{width:100%;border-collapse:collapse}
+  input{background:#19191d;color:#eee;border:1px solid #333;border-radius:8px;padding:8px;margin:8px 0;width:100%;max-width:320px}
   th,td{text-align:left;padding:10px;border-bottom:1px solid #26262b;white-space:nowrap}
   .on{color:#34d399}
+  button{background:#d4d820;color:#111;border:0;border-radius:8px;padding:8px 12px;font-weight:600;cursor:pointer}
+  form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 </style>
 </head>
 <body>
 <h1>StudyGuide Admin</h1>
 <p id="msg">Loading...</p>
+<div id="super" hidden>
+  <form id="newSchool"><input id="schoolName" placeholder="New school name" required><button>Create school</button></form>
+  <form id="newTeacher"><input id="teacherEmail" type="email" placeholder="Teacher's email" required><input id="teacherCode" placeholder="School code" required><button>Make teacher</button></form>
+</div>
+<ul id="schools"></ul>
 <div class="cards" id="cards"></div>
 <div class="wrap"><table id="table" hidden>
-  <thead><tr><th>Email</th><th>Status</th><th>Last seen</th><th>Class</th><th>Lessons</th><th>Steps done</th><th>Joined</th></tr></thead>
+  <thead><tr><th>Full name</th><th>Email</th><th>School</th><th>Parent consent</th><th>Status</th><th>Last seen</th><th>Class</th><th>Lessons</th><th>Steps done</th><th>Joined</th></tr></thead>
   <tbody id="rows"></tbody>
+</table></div>
+<h2>Activity (latest 500)</h2>
+<input id="search" placeholder="Filter by name, email or action">
+<div class="wrap"><table>
+  <thead><tr><th>Time</th><th>Full name</th><th>Email</th><th>Action</th><th>Details</th></tr></thead>
+  <tbody id="log"></tbody>
 </table></div>
 <script src="/vendor/supabase-js-2.121.0.js"></script>
 <script>
@@ -34,12 +48,32 @@
   var cfg = await (await fetch("/admin-config")).json();
   var sb = window.supabase.createClient(cfg.url, cfg.anonKey);
 
+  function filter() {
+    var q = $("search").value.toLowerCase();
+    Array.from($("log").rows).forEach(function (r) { r.hidden = !r.textContent.toLowerCase().includes(q); });
+  }
+  $("search").addEventListener("input", filter);
+
+  async function run(name, args) {
+    var r = await sb.rpc(name, args);
+    if (r.error) { window.alert(r.error.message); return false; }
+    await load(); return true;
+  }
+  $("newSchool").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    if (await run("create_school", { p_name: $("schoolName").value })) e.target.reset();
+  });
+  $("newTeacher").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    if (await run("set_teacher", { p_email: $("teacherEmail").value, p_code: $("teacherCode").value })) e.target.reset();
+  });
+
   async function load() {
     var s = await sb.auth.getSession();
     if (!s.data.session) { $("msg").textContent = "Sign in on the dashboard first, then reopen this page."; return; }
     var res = await sb.rpc("admin_users");
     if (res.error) {
-      $("cards").replaceChildren(); $("rows").replaceChildren(); $("table").hidden = true;
+      $("cards").replaceChildren(); $("rows").replaceChildren(); $("log").replaceChildren(); $("table").hidden = true;
       $("msg").textContent = res.error.code === "42501" ? "Not allowed." : "Error: " + res.error.message;
       return;
     }
@@ -52,9 +86,17 @@
       if (seen && day(seen) === day(now)) today++;
       if (now - seen < 7 * 86400000) week++;
       var tr = document.createElement("tr");
-      [u.email, isOn ? "Online" : "Offline", fmt(u.last_seen), u.class || "-", u.lessons, u.steps_done, fmt(u.joined)].forEach(function (v, i) {
-        var td = document.createElement("td"); td.textContent = v; if (i === 1 && isOn) td.className = "on"; tr.append(td);
+      [u.full_name || "-", u.email, u.school || "-", u.role === "teacher" ? "Teacher" : u.role ? (u.consent || "Missing") : "-", isOn ? "Online" : "Offline", fmt(u.last_seen), u.class || "-", u.lessons, u.steps_done, fmt(u.joined)].forEach(function (v, i) {
+        var td = document.createElement("td"); td.textContent = v; if (i === 4 && isOn) td.className = "on"; tr.append(td);
       });
+      if (u.role === "student" && !u.consent) {
+        var b = document.createElement("button"); b.textContent = "Record consent";
+        b.addEventListener("click", async function () {
+          var parent = window.prompt("Parent or guardian who gave consent for " + (u.full_name || u.email) + ":");
+          if (parent) await run("record_consent", { p_user: u.user_id, p_parent: parent });
+        });
+        tr.cells[3].replaceChildren(b);
+      }
       $("rows").append(tr);
     });
     $("cards").replaceChildren();
@@ -64,6 +106,24 @@
       d.append(b, c[0]); $("cards").append(d);
     });
     $("table").hidden = false;
+    var boss = await sb.rpc("is_super");
+    $("super").hidden = boss.data !== true;
+    var list = await sb.rpc("school_list");
+    $("schools").replaceChildren();
+    (list.data || []).forEach(function (s) {
+      var li = document.createElement("li"); li.textContent = s.name + " | code: " + s.code + " | students: " + s.students; $("schools").append(li);
+    });
+    var act = await sb.rpc("admin_activity");
+    if (act.error) { $("msg").textContent = "Error: " + act.error.message; return; }
+    $("log").replaceChildren();
+    act.data.forEach(function (a) {
+      var tr = document.createElement("tr");
+      [fmt(a.at), a.full_name || "-", a.email, a.action, a.detail || ""].forEach(function (v) {
+        var td = document.createElement("td"); td.textContent = v; tr.append(td);
+      });
+      $("log").append(tr);
+    });
+    filter();
     $("msg").textContent = "Updated " + fmt(Date.now());
   }
   await load();

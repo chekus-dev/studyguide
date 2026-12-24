@@ -79,6 +79,47 @@ Write EVERY mathematical expression in LaTeX between single dollar signs, for ex
 
 app.use(express.json({ limit: "6mb" }));
 
+// ---------- daily AI limit (counts are kept in memory and reset when the server restarts) ----------
+app.set('trust proxy', 1);
+const AI_LIMIT_USER = Number(process.env.AI_LIMIT_USER) || 100;
+const AI_LIMIT_GUEST = Number(process.env.AI_LIMIT_GUEST) || 30;
+const AI_ROUTES = ['/chat', '/drill', '/exam-questions', '/exam-mark', '/transcribe', '/resources', '/video-search'];
+const aiCounts = new Map();
+const knownTokens = new Map();
+let aiDay = '';
+
+async function userIdFromToken(req) {
+  const token = (req.headers.authorization || '').replace(/^Bearer /, '');
+  if (!AUTH_ENABLED || !token) return null;
+  const cached = knownTokens.get(token);
+  if (cached && cached.until > Date.now()) return cached.id;
+  try {
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(5000)
+    });
+    if (!r.ok) return null;
+    const { id } = await r.json();
+    if (knownTokens.size > 5000) knownTokens.clear();
+    knownTokens.set(token, { id, until: Date.now() + 5 * 60000 });
+    return id;
+  } catch { return null; }
+}
+
+app.use(AI_ROUTES, async (req, res, next) => {
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== aiDay) { aiDay = today; aiCounts.clear(); }
+  const id = await userIdFromToken(req);
+  const key = id || `ip:${req.ip}`;
+  const used = aiCounts.get(key) || 0;
+  if (used >= (id ? AI_LIMIT_USER : AI_LIMIT_GUEST)) {
+    return res.status(429).json({ error: id ? "You have reached today's limit. Try again tomorrow." : "Guest limit reached. Sign in to continue." });
+  }
+  aiCounts.set(key, used + 1);
+  next();
+});
+
+
 // Cookie banner script is served by the server itself, so no extra file is needed.
 const COOKIE_CONSENT_JS = String.raw`(function () {
   var NAME = "cookie_consent";
@@ -830,7 +871,7 @@ app.post('/exam-questions', async (req, res) => {
   - "explanation" is one or two short sentences explaining why the answer is correct.
   - All questions must be different and must be factually correct.
   - NEVER use "Yes", "No", "True", "False", "none of the above" or "all of the above" as options.
-  - Do copy real past-paper questions word for word and search weac websites and neco websites for reference.`;
+  - Write original questions in the exam's style. Do not copy past-paper questions.`;
 
   let lastError = null;
   const geminiAttempts = geminiClients.flatMap((geminiClient) =>

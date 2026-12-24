@@ -120,6 +120,52 @@
   setInterval(ping, 120000);
   document.addEventListener("visibilitychange", ping);
 
+  // ---------- full name + activity log for the admin panel ----------
+  var askedName = false;
+  function onSignedIn() {
+    if (!session) return;
+    try {
+      var key = "sg-opened-" + session.user.id;
+      if (!sessionStorage.getItem(key)) { sessionStorage.setItem(key, "1"); logActivity("Opened StudyGuide"); }
+    } catch (e) {}
+    var meta = session.user.user_metadata || {};
+    if (meta.full_name || meta.name || askedName) return;
+    askedName = true;
+    var name = (window.prompt("Enter your full name. The StudyGuide admin can see your name and activity.") || "").trim();
+    if (name) sb.auth.updateUser({ data: { full_name: name.slice(0, 80) } });
+  }
+  function logActivity(action, detail) {
+    if (!sb || !session) return;
+    sb.rpc("log_activity", { p_action: action, p_detail: detail || "" }).then(function (r) { if (r.error) console.warn("Activity not saved:", r.error.message); });
+  }
+  function track(input, init, response) {
+    var url = new URL(String((input && input.url) || input), location.href);
+    if (url.origin !== location.origin) return;
+    var body = {};
+    try { body = JSON.parse((init && init.body) || "{}"); } catch (e) {}
+    var about = function (o) { return [o.subject, o.topic || o.step].filter(Boolean).join(": "); };
+    var path = url.pathname, query = Object.fromEntries(url.searchParams);
+    if (path === "/chat") logActivity(body.mode === "roadmap" ? "Created a lesson plan" : body.mode === "review_attempt" ? "Submitted work for review" : "Asked the AI tutor", about(body));
+    else if (path === "/drill") logActivity("Started a practice drill", about(body));
+    else if (path === "/exam-questions") logActivity("Started exam practice", [body.exam, about(body)].filter(Boolean).join(" "));
+    else if (path === "/exam-mark") response.clone().json().then(function (d) { logActivity("Finished exam practice", [body.exam, body.subject, d.score + "/" + d.total].filter(Boolean).join(" ")); }).catch(function () {});
+    else if (path === "/resources") logActivity("Viewed study resources", about(query));
+    else if (path === "/video-search") logActivity("Searched video lessons", about(query));
+    else if (path === "/transcribe") logActivity("Used voice input");
+  }
+  var realFetch = window.fetch;
+  window.fetch = function (input, init) {
+    if (session && typeof input === "string" && /^\/(chat|drill|exam-questions|exam-mark|transcribe|resources|video-search)(\?|$)/.test(input)) {
+      init = Object.assign({}, init);
+      var headers = new Headers(init.headers || {});
+      headers.set("Authorization", "Bearer " + session.access_token);
+      init.headers = headers;
+    }
+    var request = realFetch.call(this, input, init);
+    request.then(function (response) { if (session && response.ok) track(input, init, response); }).catch(function () {});
+    return request;
+  };
+
   // ---------- library ----------
   function loadLib() {
     if (sb) return Promise.resolve(sb);
@@ -128,7 +174,7 @@
         sb = window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
         sb.auth.onAuthStateChange(function (event, s) {
           session = s;
-          if (s && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) setTimeout(ping, 0);
+          if (s && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) { setTimeout(ping, 0); setTimeout(onSignedIn, 1500); }
           if (event === "PASSWORD_RECOVERY") openModal("newpass");
           if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "TOKEN_REFRESHED") renderBox();
           if (event === "SIGNED_IN" && !ready && !syncing) setTimeout(function () { pull().catch(function (e) { console.error("StudyGuide sync failed:", e); setStatus("Could not sync"); }); }, 0);
@@ -164,7 +210,14 @@
     var menu = el("div", "account-menu"); menu.append(el("strong", "", email));
     var sync = el("small", "", statusText || "Progress saved"); sync.id = "account-sync"; menu.append(sync);
     var out = el("button", "account-signout", "Sign out"); out.type = "button"; out.addEventListener("click", signOut);
-    menu.append(out); box.append(avatar, menu);
+    var join = el("button", "account-signout", "Join school"); join.type = "button";
+    join.addEventListener("click", async function () {
+      var code = window.prompt("Enter your school code. Your school will be able to see your name, progress and activity once a parent or guardian consents.");
+      if (!code) return;
+      var r = await sb.rpc("join_school", { p_code: code });
+      window.alert(r.error ? r.error.message : "You have joined " + r.data + ".");
+    });
+    menu.append(join, out); box.append(avatar, menu);
   }
 
   async function signOut() {
@@ -208,6 +261,8 @@
     var pass = field("Password", "password", "password", mode === "signup" ? "new-password" : "current-password");
     var submit = el("button", "btn btn-primary account-submit"); submit.type = "submit";
     form.append(email.wrap, pass.wrap, submit);
+    var fullName = field("Full name", "text", "full_name", "name");
+    if (mode === "signup") form.prepend(fullName.wrap);
 
     var google = el("button", "btn btn-outline account-google"); google.type = "button";
     google.append(el("span", "account-g", "G"), document.createTextNode("Continue with Google"));
@@ -232,7 +287,7 @@
       toggle.addEventListener("click", function () { openModal(signup ? "signin" : "signup"); });
       links.append(toggle); if (!signup) links.append(forgot);
       card.append(google, or, form, links, msg);
-      card.append(el("p", "account-fine", "We store your email and your study progress to sync them. Nothing is sold or shared. The StudyGuide admin can see your email, progress and when you were last active."));
+      card.append(el("p", "account-fine", "We store your email and your study progress to sync them. Nothing is sold or shared. The StudyGuide admin can see your name, email, progress and activity."));
     }
     modal.append(card); document.body.append(modal); document.body.classList.add("account-modal-open");
     (mode === "newpass" ? pass.input : email.input).focus();
@@ -255,6 +310,7 @@
       if (mode !== "newpass" && !/^\S+@\S+\.\S+$/.test(addr)) { say("Enter a valid email address.", true); email.input.focus(); return; }
       if (mode !== "signin" && pw.length < 8) { say("Use at least 8 characters for your password.", true); pass.input.focus(); return; }
       if (!pw) { say("Enter your password.", true); pass.input.focus(); return; }
+      if (mode === "signup" && fullName.input.value.trim().length < 3) { say("Enter your full name.", true); fullName.input.focus(); return; }
       busy(true); say("Please wait...");
       try {
         await loadLib();
@@ -262,7 +318,7 @@
           var u = await sb.auth.updateUser({ password: pw }); if (u.error) throw u.error;
           say("Password updated."); setTimeout(closeModal, 1200);
         } else if (mode === "signup") {
-          var s = await sb.auth.signUp({ email: addr, password: pw, options: { emailRedirectTo: location.origin + "/dashboard" } });
+          var s = await sb.auth.signUp({ email: addr, password: pw, options: { emailRedirectTo: location.origin + "/dashboard", data: { full_name: fullName.input.value.trim().slice(0, 80) } } });
           if (s.error) throw s.error;
           if (s.data && s.data.session) { closeModal(); } else { say("Almost done. Open the email we sent you and confirm your address, then sign in."); }
         } else {

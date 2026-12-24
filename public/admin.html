@@ -187,6 +187,14 @@
         });
         tr.cells[3].replaceChildren(b);
       }
+      if (u.role === "student" && u.consent) {
+        var edit = document.createElement("button"); edit.textContent = "Edit name"; edit.style.marginLeft = "8px";
+        edit.addEventListener("click", async function () {
+          var parent = window.prompt("Parent or guardian's full name:", u.consent);
+          if (parent) await run("record_consent", { p_user: u.user_id, p_parent: parent });
+        });
+        tr.cells[3].append(edit);
+      }
       if (isBoss) {
         var del = document.createElement("button"); del.textContent = "Delete user";
         del.addEventListener("click", async function () {

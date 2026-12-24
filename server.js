@@ -817,8 +817,8 @@ app.post('/exam-questions', async (req, res) => {
   Mix easy, medium and hard questions, like a real paper. Use the Nigerian context where natural.
 
   HARD REQUIREMENTS:
-  - Return ONLY a valid JSON array, with no markdown or extra text.
-  - Write EVERY mathematical expression in LaTeX between single dollar signs, including whole equations and single symbols, for example $x \\\\ast y = x + y - xy$ or $\\\\frac{3}{5}$. NEVER write a LaTeX command such as \\\\ast or \\\\frac outside dollar signs. Inside the JSON string every LaTeX backslash MUST be doubled.
+  - And take your tinme to write all the questions in clear, simple and straightforward english, so that the student can understand easily.
+  - Let all the qustions not be confusing or not clear enough  to understand.
   - Return exactly ${count} objects.
   - Each object must have exactly these keys: "question", "options", "answer", "explanation".
   - "options" must be exactly 4 distinct, plausible options (do not prefix them with A, B, C, D).

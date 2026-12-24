@@ -16,6 +16,7 @@
   input{background:#19191d;color:#eee;border:1px solid #333;border-radius:8px;padding:8px;margin:8px 0;width:100%;max-width:320px}
   th,td{text-align:left;padding:10px;border-bottom:1px solid #26262b;white-space:nowrap}
   .on{color:#34d399}
+  td.detail{white-space:pre-wrap;min-width:340px;max-width:640px;vertical-align:top}
   button{background:#d4d820;color:#111;border:0;border-radius:8px;padding:8px 12px;font-weight:600;cursor:pointer}
   form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 </style>
@@ -36,7 +37,7 @@
 <div id="lessons" hidden>
 <h2 id="lessonsTitle"></h2>
 <div class="wrap"><table>
-  <thead><tr><th>Subject</th><th>Topic</th><th>Class</th><th>Steps passed</th><th>Last worked on</th></tr></thead>
+  <thead><tr><th>Subject</th><th>Topic</th><th>Class</th><th>Steps passed</th><th>Status</th><th>Last worked on</th></tr></thead>
   <tbody id="lessonRows"></tbody>
 </table></div>
 </div>
@@ -82,7 +83,7 @@
     $("lessonRows").replaceChildren();
     r.data.forEach(function (l) {
       var tr = document.createElement("tr");
-      [(l.subject || "-").replace(/_/g, " "), l.topic || "-", l.class || "-", l.steps_done + " of " + l.steps_total, fmt(l.updated)].forEach(function (v) {
+      [(l.subject || "-").replace(/_/g, " "), l.topic || "-", l.class || "-", l.steps_done + " of " + l.steps_total, l.steps_total && l.steps_done >= l.steps_total ? "Completed" : "In progress", fmt(l.updated)].forEach(function (v) {
         var td = document.createElement("td"); td.textContent = v; tr.append(td);
       });
       $("lessonRows").append(tr);
@@ -154,7 +155,7 @@
     act.data.forEach(function (a) {
       var tr = document.createElement("tr");
       [fmt(a.at), a.full_name || "-", a.email, a.action, a.detail || ""].forEach(function (v) {
-        var td = document.createElement("td"); td.textContent = v; tr.append(td);
+        var td = document.createElement("td"); td.textContent = v; if (tr.cells.length === 4) td.className = "detail"; tr.append(td);
       });
       if (isBoss) {
         var del = document.createElement("button"); del.textContent = "Delete";

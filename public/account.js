@@ -152,10 +152,23 @@
     try { body = JSON.parse((init && init.body) || "{}"); } catch (e) {}
     var about = function (o) { return [o.subject, o.topic || o.step].filter(Boolean).join(": "); };
     var path = url.pathname, query = Object.fromEntries(url.searchParams);
-    if (path === "/chat") logActivity(body.mode === "roadmap" ? "Created a lesson plan" : body.mode === "review_attempt" ? "Submitted work for review" : "Asked the AI tutor", about(body));
+    if (path === "/chat") response.clone().json().then(function (d) {
+      if (body.mode === "review_attempt") {
+        logActivity(d.passed === true ? "Passed review" : d.passed === false ? "Failed review" : "Submitted work for review",
+          about(body) + "\nTutor feedback: " + (d.feedback || d.reply || ""));
+      } else {
+        logActivity(body.mode === "roadmap" ? "Created a lesson plan" : "Asked the AI tutor", about(body) + "\nTutor reply: " + (d.reply || ""));
+      }
+    }).catch(function () {});
     else if (path === "/drill") logActivity("Started a practice drill", about(body));
     else if (path === "/exam-questions") logActivity("Started exam practice", [body.exam, about(body)].filter(Boolean).join(" "));
-    else if (path === "/exam-mark") response.clone().json().then(function (d) { logActivity("Finished exam practice", [body.exam, body.subject, d.score + "/" + d.total].filter(Boolean).join(" ")); }).catch(function () {});
+    else if (path === "/exam-mark") response.clone().json().then(function (d) {
+      var missed = (d.results || []).map(function (r, i) {
+        var q = (body.answers || [])[i] || {};
+        return r.correct ? "" : "\nQ" + (i + 1) + ": " + q.question + "\n  Chose: " + q.chosen + "\n  Correct: " + r.correctAnswer + "\n  Why: " + r.explanation;
+      }).join("");
+      logActivity("Finished exam practice", [body.exam, body.subject, d.score + "/" + d.total].filter(Boolean).join(" ") + "\nTutor feedback: " + (d.feedback || "") + missed);
+    }).catch(function () {});
     else if (path === "/resources") logActivity("Viewed study resources", about(query));
     else if (path === "/video-search") logActivity("Searched video lessons", about(query));
     else if (path === "/transcribe") logActivity("Used voice input");
@@ -294,7 +307,7 @@
       toggle.addEventListener("click", function () { openModal(signup ? "signin" : "signup"); });
       links.append(toggle); if (!signup) links.append(forgot);
       card.append(google, or, form, links, msg);
-      card.append(el("p", "account-fine", "We store your email and your study progress to sync them. Nothing is sold or shared. The StudyGuide admin can see your name, email, progress and activity."));
+      card.append(el("p", "account-fine", "We store your email and your study progress to sync them. Nothing is sold or shared. The StudyGuide admin can see your name, email, progress and activity, including tutor replies and feedback."));
     }
     modal.append(card); document.body.append(modal); document.body.classList.add("account-modal-open");
     (mode === "newpass" ? pass.input : email.input).focus();

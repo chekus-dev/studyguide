@@ -1871,3 +1871,10 @@ body.account-modal-open { overflow: hidden; }
 .account-msg.is-error { color: #EF4444; }
 .account-msg.is-ok { color: var(--success); }
 .account-fine { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+/* Drill on phones */
+@media (max-width: 640px) {
+  #drill-modal { z-index: 1000; padding: 8px; align-items: flex-start; }
+  .modal-content { width: 100%; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); padding: 20px 16px 32px; -webkit-overflow-scrolling: touch; }
+  #drill-questions, #drill-questions * { min-width: 0; overflow-wrap: anywhere; }
+  #submit-drill-btn { width: 100%; }
+}

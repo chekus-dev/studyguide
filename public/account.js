@@ -11,6 +11,7 @@
   var SYNCED = ["study-guide-state", "study-guide-courses", "study-guide-exam-prefs", "study-guide-subject"];
   var sb = null, session = null, ready = false, syncing = false, pushTimer = null, applying = false, statusText = "";
   var origSetItem = Storage.prototype.setItem;
+  var reloading = false;
 
   function $(sel, root) { return (root || document).querySelector(sel); }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
@@ -65,7 +66,7 @@
   function setStatus(text) { statusText = text; var s = $("#account-sync"); if (s) s.textContent = text; }
 
   async function push() {
-    if (!sb || !session) return;
+    if (!sb || !session || reloading) return;
     var data = collect();
     if (!hasData(data)) return;
     setStatus("Saving...");
@@ -97,6 +98,7 @@
       setMeta({ hash: hash(collect()), at: remote.updated_at });
       if (localChanged) { var back = await sb.from("user_data").upsert({ user_id: session.user.id, data: collect() }).select("updated_at").single(); if (!back.error) setMeta({ hash: hash(collect()), at: back.data.updated_at }); }
       try { sessionStorage.setItem("sg-synced-toast", "1"); } catch (e) {}
+      reloading = true;
       location.reload();
     } finally { syncing = false; ready = true; }
   }

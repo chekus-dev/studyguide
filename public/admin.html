@@ -4,97 +4,326 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>School admin | StudyGuide</title>
+<title>Admin Console | StudyGuide</title>
 <style>
-  body{margin:0;padding:24px;background:#0b0b0d;color:#eee;font:15px system-ui,sans-serif}
-  h1{color:#d4d820}
-  .cards{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
-  .card{background:#19191d;border-radius:12px;padding:14px 20px;min-width:120px}
-  .card b{display:block;font-size:28px;color:#d4d820}
-  .wrap{overflow-x:auto}
+  :root{--bg:#f5f6fa;--card:#fff;--line:#e5e7ef;--text:#111827;--muted:#6b7280;--brand:#4f46e5;--side:#111827;--green:#047857;--red:#b91c1c;--amber:#92400e}
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif}
+  .app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+  aside{background:var(--side);color:#d1d5db;padding:20px 12px;position:sticky;top:0;height:100vh}
+  .brand{font-weight:700;font-size:17px;color:#fff;padding:0 10px 20px}
+  .brand small{display:block;font-size:12px;font-weight:500;color:#9ca3af}
+  nav button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:10px 12px;border-radius:8px;cursor:pointer;margin-bottom:2px}
+  nav button:hover{background:#1f2937}
+  nav button.active{background:var(--brand);color:#fff;font-weight:600}
+  aside a{display:block;color:#9ca3af;text-decoration:none;padding:16px 12px}
+  main{padding:24px 28px 48px;min-width:0}
+  header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+  h1{font-size:22px;margin:0}
+  h2{font-size:15px;margin:0}
+  #msg{color:var(--muted);margin:2px 0 0;font-size:13px}
+  .btn{background:#fff;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:7px 12px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+  .btn:hover{border-color:#9ca3af}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .btn.danger{color:var(--red)}
+  .btn.small{padding:4px 9px;font-size:12px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:20px}
+  .stat,.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+  .stat{padding:16px 18px;color:var(--muted)}
+  .stat b{display:block;color:var(--text);font-size:30px;line-height:1.3}
+  .panel{margin-bottom:20px;overflow:hidden}
+  .panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .tools{display:flex;gap:8px;flex-wrap:wrap}
+  input,select{font:inherit;border:1px solid var(--line);border-radius:8px;padding:7px 11px;background:#fff;color:var(--text);min-width:200px}
+  input:focus,select:focus,.btn:focus-visible,nav button:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+  form{display:flex;gap:8px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .wrap{overflow:auto}
   table{width:100%;border-collapse:collapse}
-  input{background:#19191d;color:#eee;border:1px solid #333;border-radius:8px;padding:8px;margin:8px 0;width:100%;max-width:320px}
-  th,td{text-align:left;padding:10px;border-bottom:1px solid #26262b;white-space:nowrap}
-  .on{color:#34d399}
-  td.detail .q{border-left:3px solid #d4d820;padding:4px 10px;margin:10px 0}
-  td.detail .bad{color:#f87171} td.detail .good{color:#34d399} td.detail .why{color:#aaa}
-  td.detail summary{cursor:pointer;color:#d4d820;margin-top:6px}
-  td.detail{white-space:pre-wrap;min-width:340px;max-width:640px;vertical-align:top}
-  button{background:#d4d820;color:#111;border:0;border-radius:8px;padding:8px 12px;font-weight:600;cursor:pointer}
-  form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-
-  /* fancy theme */
-  body{max-width:1280px;margin:0 auto;padding:28px 20px 60px;line-height:1.55;background:radial-gradient(1000px 500px at 10% -10%,#23233f 0,transparent 60%),#0b0b0f;background-attachment:fixed}
-  h1{margin:0;font-size:32px;letter-spacing:-.5px;background:linear-gradient(90deg,#e6ea2a,#34d399);-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-block}
-  h2{margin:36px 0 10px;font-size:20px}
-  #msg{color:#8b8b98;margin:4px 0 18px}
-  form{background:#15151b;border:1px solid #272732;border-radius:14px;padding:12px;margin-bottom:10px}
-  input{background:#0f0f14;border:1px solid #30303c;border-radius:10px;padding:10px 12px;margin:0;flex:1;min-width:200px}
-  #search{margin-bottom:12px}
-  input:focus{outline:2px solid #d4d820;border-color:transparent}
-  button{border-radius:999px;padding:8px 16px;transition:transform .15s,filter .15s}
-  button:hover{transform:translateY(-1px);filter:brightness(1.1)}
-  #schools{list-style:none;padding:0;display:flex;gap:10px;flex-wrap:wrap}
-  #schools li{background:#1b1b2b;border:1px solid #34345a;border-radius:999px;padding:7px 16px}
-  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
-  .card{background:linear-gradient(145deg,#1d1d27,#141419);border:1px solid #2a2a36;border-radius:18px;padding:18px 22px;color:#a9a9b8;box-shadow:0 8px 24px rgba(0,0,0,.35)}
-  .card b{font-size:36px;line-height:1.2}
-  .wrap{background:#121218;border:1px solid #262630;border-radius:16px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.3)}
-  th{background:#1a1a22;color:#9a9aab;font-size:12px;text-transform:uppercase;letter-spacing:.6px}
-  th,td{padding:13px 14px;border-bottom:1px solid #22222c}
-  tbody tr:hover{background:#181821}
+  th{background:#f9fafb;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em;text-align:left;font-weight:600}
+  th,td{padding:11px 14px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
   tbody tr:last-child td{border-bottom:0}
-  .on::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399;margin-right:6px}
-  td.detail .q{background:#1a1a23;border-radius:10px;border-left-width:4px;padding:10px 14px}
-  @media (max-width:640px){body{padding:18px 12px}h1{font-size:26px}td.detail{min-width:260px}}
+  tbody tr:hover{background:#fafaff}
+  .who{display:flex;align-items:center;gap:10px}
+  .who small{display:block;color:var(--muted)}
+  .avatar{width:34px;height:34px;border-radius:50%;background:#eef2ff;color:var(--brand);display:grid;place-items:center;font-weight:700;flex:none}
+  .badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;background:#f3f4f6;color:#4b5563}
+  .badge.green{background:#ecfdf5;color:var(--green)}
+  .badge.red{background:#fef2f2;color:var(--red)}
+  .badge.amber{background:#fffbeb;color:var(--amber)}
+  .badge.blue{background:#eef2ff;color:#3730a3}
+  .actions{display:flex;gap:6px;justify-content:flex-end}
+  .empty{padding:28px;text-align:center;color:var(--muted)}
+  td.detail{white-space:pre-wrap;min-width:320px;max-width:620px}
+  .q{background:#f9fafb;border-left:3px solid var(--brand);border-radius:6px;padding:8px 12px;margin:8px 0}
+  .bad{color:var(--red)} .good{color:var(--green)} .why{color:var(--muted)}
+  summary{cursor:pointer;color:var(--brand);font-weight:600;margin-top:4px}
+  dialog{border:0;border-radius:14px;padding:0;width:min(900px,94vw);box-shadow:0 24px 60px rgba(0,0,0,.3)}
+  dialog::backdrop{background:rgba(17,24,39,.55)}
+  @media (max-width:760px){
+    .app{display:block}
+    aside{position:static;height:auto;padding:12px}
+    .brand{padding-bottom:8px}
+    nav{display:flex;gap:4px;overflow-x:auto}
+    nav button{width:auto;white-space:nowrap}
+    aside a{display:none}
+    main{padding:16px 12px 40px}
+    input,select{min-width:0;flex:1}
+  }
 </style>
 </head>
 <body>
-<h1>StudyGuide Admin</h1>
-<p id="msg">Loading...</p>
-<div id="super" hidden>
-  <form id="newSchool"><input id="schoolName" placeholder="New school name" required><button>Create school</button></form>
-  <form id="newTeacher"><input id="teacherEmail" type="email" placeholder="Teacher's email" required><input id="teacherCode" placeholder="School code" required><button>Make teacher</button></form>
+<div class="app">
+  <aside>
+    <div class="brand">StudyGuide<small id="roleName">Admin Console</small></div>
+    <nav id="nav">
+      <button data-view="overview" class="active">Overview</button>
+      <button data-view="users">People</button>
+      <button data-view="schools">Schools</button>
+      <button data-view="activity">Activity</button>
+    </nav>
+    <a href="/dashboard">&larr; Back to the app</a>
+  </aside>
+  <main>
+    <header>
+      <div><h1 id="title">Overview</h1><p id="msg" role="status">Loading...</p></div>
+      <button class="btn" id="refresh">Refresh</button>
+    </header>
+
+    <section data-section="overview">
+      <div class="stats" id="cards"></div>
+      <div class="panel">
+        <div class="panel-head"><h2>Recent activity</h2></div>
+        <div class="wrap"><table><thead><tr><th>Time</th><th>Name</th><th>Action</th></tr></thead><tbody id="recent"></tbody></table></div>
+      </div>
+    </section>
+
+    <section data-section="users" hidden>
+      <div class="panel">
+        <div class="panel-head"><h2>People</h2>
+          <div class="tools">
+            <input id="userSearch" placeholder="Search name, email or school">
+            <select id="statusFilter"><option value="">All statuses</option><option value="Online">Online</option><option value="Offline">Offline</option></select>
+            <button class="btn" id="exportUsers">Export CSV</button>
+          </div>
+        </div>
+        <div class="wrap"><table><thead><tr><th>User</th><th>School</th><th>Parent consent</th><th>Status</th><th>Last seen</th><th>Class</th><th>Lessons</th><th>Steps done</th><th>Joined</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+      </div>
+    </section>
+
+    <section data-section="schools" hidden>
+      <div class="panel" id="super" hidden>
+        <div class="panel-head"><h2>Manage schools</h2></div>
+        <form id="newSchool"><input id="schoolName" placeholder="New school name" required><button class="btn primary">Create school</button></form>
+        <form id="newTeacher"><input id="teacherEmail" type="email" placeholder="Teacher's email" required><input id="teacherCode" placeholder="School code" required><button class="btn primary">Make teacher</button></form>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Schools</h2></div>
+        <div class="wrap"><table><thead><tr><th>School</th><th>Join code</th><th>Students</th></tr></thead><tbody id="schoolRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <section data-section="activity" hidden>
+      <div class="panel">
+        <div class="panel-head"><h2>Activity (latest 500)</h2>
+          <div class="tools">
+            <input id="search" placeholder="Search name, email or details">
+            <select id="actionFilter"><option value="">All actions</option></select>
+          </div>
+        </div>
+        <div class="wrap"><table><thead><tr><th>Time</th><th>User</th><th>Action</th><th>Details</th><th></th></tr></thead><tbody id="log"></tbody></table></div>
+      </div>
+    </section>
+  </main>
 </div>
-<ul id="schools"></ul>
-<div class="cards" id="cards"></div>
-<div class="wrap"><table id="table" hidden>
-  <thead><tr><th>Full name</th><th>Email</th><th>School</th><th>Parent consent</th><th>Status</th><th>Last seen</th><th>Class</th><th>Lessons</th><th>Steps done</th><th>Joined</th><th></th><th></th></tr></thead>
-  <tbody id="rows"></tbody>
-</table></div>
-<div id="lessons" hidden>
-<h2 id="lessonsTitle"></h2>
-<div class="wrap"><table>
-  <thead><tr><th>Subject</th><th>Topic</th><th>Class</th><th>Steps passed</th><th>Status</th><th>Last worked on</th></tr></thead>
-  <tbody id="lessonRows"></tbody>
-</table></div>
-</div>
-<h2>Activity (latest 500)</h2>
-<input id="search" placeholder="Filter by name, email or action">
-<div class="wrap"><table>
-  <thead><tr><th>Time</th><th>Full name</th><th>Email</th><th>Action</th><th>Details</th><th></th></tr></thead>
-  <tbody id="log"></tbody>
-</table></div>
+
+<dialog id="lessons">
+  <div class="panel-head"><h2 id="lessonsTitle"></h2><button class="btn small" id="closeLessons">Close</button></div>
+  <div class="wrap"><table><thead><tr><th>Subject</th><th>Topic</th><th>Class</th><th>Steps passed</th><th>Status</th><th>Last worked on</th></tr></thead><tbody id="lessonRows"></tbody></table></div>
+</dialog>
+
 <script src="/vendor/supabase-js-2.121.0.js"></script>
 <script>
 (async function () {
   var $ = function (id) { return document.getElementById(id); };
   var fmt = function (t) { return t ? new Date(t).toLocaleString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" }) : "-"; };
   var day = function (t) { return new Date(t).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }); };
+  var users = [], entries = [], isBoss = false, opened = new Set();
   var cfg = await (await fetch("/admin-config")).json();
   var sb = window.supabase.createClient(cfg.url, cfg.anonKey);
 
-  function filter() {
-    var q = $("search").value.toLowerCase();
-    Array.from($("log").rows).forEach(function (r) { r.hidden = !r.textContent.toLowerCase().includes(q); });
+  // Everything from users is added as text, never as HTML.
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function row(cells) {
+    var tr = el("tr");
+    cells.forEach(function (c) { var td = el("td"); td.append(c instanceof Node ? c : String(c)); tr.append(td); });
+    return tr;
   }
-  $("search").addEventListener("input", filter);
+  function fill(body, rows, emptyText) {
+    body.replaceChildren.apply(body, rows);
+    if (!rows.length) { var td = el("td", "empty", emptyText); td.colSpan = body.parentNode.tHead.rows[0].cells.length; var tr = el("tr"); tr.append(td); body.append(tr); }
+  }
+  function button(label, cls, onClick) { var b = el("button", "btn small " + cls, label); b.type = "button"; b.addEventListener("click", onClick); return b; }
+  function badge(text, color) { return el("span", "badge " + (color || ""), text); }
+  function person(name, email) {
+    var box = el("div", "who"), text = el("div");
+    text.append(el("strong", "", name || "No name"), el("small", "", email));
+    box.append(el("div", "avatar", (name || email || "?").charAt(0).toUpperCase()), text);
+    return box;
+  }
+  function isOnline(u) { return u.last_seen && Date.now() - Date.parse(u.last_seen) < 5 * 60000; }
+  function actionColor(a) { return /^Passed|^Finished/.test(a) ? "green" : /^Failed/.test(a) ? "red" : /^Asked|^Submitted|^Created/.test(a) ? "blue" : ""; }
 
   async function run(name, args) {
     var r = await sb.rpc(name, args);
     if (r.error) { window.alert(r.error.message); return false; }
     await load(); return true;
   }
+
+  // ---------- people ----------
+  function consentCell(u) {
+    if (u.role === "teacher") return badge("Teacher", "blue");
+    if (u.role !== "student") return badge("Not needed");
+    var box = el("div", "who");
+    function ask() {
+      var parent = window.prompt("Parent or guardian's full name for " + (u.full_name || u.email) + ":", u.consent || "");
+      if (parent) run("record_consent", { p_user: u.user_id, p_parent: parent });
+    }
+    if (u.consent) box.append(badge(u.consent, "green"), button("Edit", "", ask));
+    else box.append(badge("Missing", "amber"), button("Record", "primary", ask));
+    return box;
+  }
+  function userActions(u) {
+    var box = el("div", "actions");
+    box.append(button("Lessons", "", function () { showLessons(u); }));
+    if (isBoss) box.append(button("Delete", "danger", function () {
+      var typed = window.prompt("This permanently deletes " + u.email + " and all their data. Type the email to confirm:");
+      if (typed && typed.trim().toLowerCase() === u.email.toLowerCase()) run("admin_delete_user", { p_user: u.user_id });
+    }));
+    return box;
+  }
+  function shownUsers() {
+    var q = $("userSearch").value.toLowerCase(), status = $("statusFilter").value;
+    return users.filter(function (u) {
+      return [u.full_name, u.email, u.school].join(" ").toLowerCase().includes(q) && (!status || (isOnline(u) ? "Online" : "Offline") === status);
+    });
+  }
+  function drawUsers() {
+    fill($("rows"), shownUsers().map(function (u) {
+      return row([person(u.full_name, u.email), u.school || "-", consentCell(u), isOnline(u) ? badge("Online", "green") : badge("Offline"),
+        fmt(u.last_seen), u.class || "-", u.lessons, u.steps_done, fmt(u.joined), userActions(u)]);
+    }), "No people to show.");
+  }
+  function exportUsers() {
+    var safe = function (v) { var s = String(v == null ? "" : v); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+    var lines = [["Name", "Email", "School", "Parent", "Last seen", "Class", "Lessons", "Steps done", "Joined"]].concat(shownUsers().map(function (u) {
+      return [u.full_name, u.email, u.school, u.consent, fmt(u.last_seen), u.class, u.lessons, u.steps_done, fmt(u.joined)];
+    })).map(function (r) { return r.map(safe).join(","); });
+    var a = el("a"); a.href = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/csv" }));
+    a.download = "studyguide-users.csv"; a.click(); URL.revokeObjectURL(a.href);
+  }
+
+  async function showLessons(u) {
+    var r = await sb.rpc("student_lessons", { p_user: u.user_id });
+    if (r.error) { window.alert(r.error.code === "42501" ? "Parent consent is needed before lessons can be viewed." : r.error.message); return; }
+    $("lessonsTitle").textContent = "Lessons: " + (u.full_name || u.email);
+    fill($("lessonRows"), r.data.map(function (l) {
+      var done = l.steps_total && l.steps_done >= l.steps_total;
+      return row([(l.subject || "-").replace(/_/g, " "), l.topic || "-", l.class || "-", l.steps_done + " of " + l.steps_total,
+        done ? badge("Completed", "green") : badge("In progress", "amber"), fmt(l.updated)]);
+    }), "No lessons yet.");
+    $("lessons").showModal();
+  }
+
+  // ---------- activity ----------
+  // Tidies maths symbols and shows <u>underlines</u>. Everything else stays plain text.
+  function line(parent, text, cls) {
+    var d = el("div", cls);
+    var clean = String(text).replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)")
+      .replace(/\\sqrt\{([^{}]*)\}/g, "\u221a($1)").replace(/\\times/g, "\u00d7").replace(/\\div/g, "\u00f7")
+      .replace(/\$([^$\n]+)\$/g, "$1");
+    clean.split(/(<u>[\s\S]*?<\/u>)/i).forEach(function (part) {
+      var m = part.match(/^<u>([\s\S]*)<\/u>$/i);
+      if (m) d.append(el("u", "", m[1])); else if (part) d.append(part);
+    });
+    parent.append(d);
+  }
+  function detailCell(detail) {
+    var box = el("div"), parts = String(detail || "").split(/\n(?=Q\d+: )/);
+    parts[0].split("\n").forEach(function (t) { line(box, t); });
+    if (parts.length < 2) return box;
+    var more = el("details"); more.append(el("summary", "", "Show missed questions (" + (parts.length - 1) + ")"));
+    more.open = opened.has(detail);
+    more.addEventListener("toggle", function () { if (more.open) opened.add(detail); else opened.delete(detail); });
+    parts.slice(1).forEach(function (block) {
+      var q = el("div", "q");
+      block.split("\n").forEach(function (t) {
+        var s = t.trim();
+        line(q, s, s.indexOf("Chose:") === 0 ? "bad" : s.indexOf("Correct:") === 0 ? "good" : s.indexOf("Why:") === 0 ? "why" : "");
+      });
+      more.append(q);
+    });
+    box.append(more);
+    return box;
+  }
+  function drawActivity() {
+    var q = $("search").value.toLowerCase(), action = $("actionFilter").value;
+    fill($("log"), entries.filter(function (a) {
+      return (!action || a.action === action) && [a.full_name, a.email, a.action, a.detail].join(" ").toLowerCase().includes(q);
+    }).map(function (a) {
+      var tr = row([fmt(a.at), person(a.full_name, a.email), badge(a.action, actionColor(a.action)), detailCell(a.detail),
+        isBoss ? button("Delete", "danger", function () { if (window.confirm("Delete this entry?")) run("admin_delete_entry", { p_id: a.id }); }) : ""]);
+      tr.cells[3].className = "detail";
+      return tr;
+    }), "No activity to show.");
+  }
+
+  // ---------- load ----------
+  async function load() {
+    var s = await sb.auth.getSession();
+    if (!s.data.session) { $("msg").textContent = "Sign in on the dashboard first, then reopen this page."; return; }
+    var res = await sb.rpc("admin_users");
+    if (res.error) {
+      users = []; entries = []; drawUsers(); drawActivity(); $("cards").replaceChildren(); $("recent").replaceChildren(); $("schoolRows").replaceChildren();
+      $("msg").textContent = res.error.code === "42501" ? "Not allowed. Sign in as an admin or teacher." : "Error: " + res.error.message;
+      return;
+    }
+    var boss = await sb.rpc("is_super"), schools = await sb.rpc("school_list"), act = await sb.rpc("admin_activity");
+    isBoss = boss.data === true; users = res.data; entries = act.data || [];
+    $("super").hidden = !isBoss;
+    $("roleName").textContent = isBoss ? "Admin Console" : "Teacher Portal";
+
+    var now = Date.now();
+    var today = users.filter(function (u) { return u.last_seen && day(u.last_seen) === day(now); }).length;
+    var week = users.filter(function (u) { return u.last_seen && now - Date.parse(u.last_seen) < 7 * 86400000; }).length;
+    $("cards").replaceChildren.apply($("cards"), [["Online now", users.filter(isOnline).length], ["Active today", today], ["Active in 7 days", week], [isBoss ? "Total users" : "Total students", users.length]].map(function (c) {
+      var d = el("div", "stat", c[0]); d.prepend(el("b", "", c[1])); return d;
+    }));
+    fill($("recent"), entries.slice(0, 6).map(function (a) { return row([fmt(a.at), a.full_name || a.email, badge(a.action, actionColor(a.action))]); }), "No activity yet.");
+    fill($("schoolRows"), (schools.data || []).map(function (x) { return row([x.name, el("code", "", x.code), x.students]); }), "No schools yet.");
+
+    var chosen = $("actionFilter").value;
+    $("actionFilter").replaceChildren(new Option("All actions", ""));
+    Array.from(new Set(entries.map(function (a) { return a.action; }))).sort().forEach(function (a) { $("actionFilter").append(new Option(a, a)); });
+    $("actionFilter").value = chosen;
+    drawUsers(); drawActivity();
+    $("msg").textContent = act.error ? "Activity error: " + act.error.message : "Updated " + fmt(Date.now());
+  }
+
+  $("nav").addEventListener("click", function (e) {
+    var view = e.target.dataset.view;
+    if (!view) return;
+    $("nav").querySelectorAll("button").forEach(function (b) { b.classList.toggle("active", b === e.target); });
+    document.querySelectorAll("[data-section]").forEach(function (x) { x.hidden = x.dataset.section !== view; });
+    $("title").textContent = e.target.textContent;
+  });
+  $("userSearch").addEventListener("input", drawUsers);
+  $("statusFilter").addEventListener("change", drawUsers);
+  $("search").addEventListener("input", drawActivity);
+  $("actionFilter").addEventListener("change", drawActivity);
+  $("exportUsers").addEventListener("click", exportUsers);
+  $("refresh").addEventListener("click", load);
+  $("closeLessons").addEventListener("click", function () { $("lessons").close(); });
   $("newSchool").addEventListener("submit", async function (e) {
     e.preventDefault();
     if (await run("create_school", { p_name: $("schoolName").value })) e.target.reset();
@@ -104,144 +333,6 @@
     if (await run("set_teacher", { p_email: $("teacherEmail").value, p_code: $("teacherCode").value })) e.target.reset();
   });
 
-  async function showLessons(u) {
-    var r = await sb.rpc("student_lessons", { p_user: u.user_id });
-    if (r.error) { window.alert(r.error.message); return; }
-    $("lessonsTitle").textContent = "Lessons: " + (u.full_name || u.email) + (r.data.length ? "" : " (none yet)");
-    $("lessonRows").replaceChildren();
-    r.data.forEach(function (l) {
-      var tr = document.createElement("tr");
-      [(l.subject || "-").replace(/_/g, " "), l.topic || "-", l.class || "-", l.steps_done + " of " + l.steps_total, l.steps_total && l.steps_done >= l.steps_total ? "Completed" : "In progress", fmt(l.updated)].forEach(function (v) {
-        var td = document.createElement("td"); td.textContent = v; tr.append(td);
-      });
-      $("lessonRows").append(tr);
-    });
-    $("lessons").hidden = false;
-    $("lessons").scrollIntoView();
-  }
-
-  var opened = new Set();
-  // Tidies maths symbols and shows <u>underlines</u>. Everything else stays plain text.
-  function rich(el, text) {
-    var clean = String(text).replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)")
-      .replace(/\\sqrt\{([^{}]*)\}/g, "\u221a($1)").replace(/\\times/g, "\u00d7").replace(/\\div/g, "\u00f7")
-      .replace(/\$([^$\n]+)\$/g, "$1");
-    clean.split(/(<u>[\s\S]*?<\/u>)/i).forEach(function (part) {
-      var m = part.match(/^<u>([\s\S]*)<\/u>$/i);
-      if (m) { var u = document.createElement("u"); u.textContent = m[1]; el.append(u); }
-      else if (part) el.append(part);
-    });
-    return el;
-  }
-  function line(parent, text, cls) {
-    var d = document.createElement("div"); if (cls) d.className = cls; parent.append(rich(d, text)); return d;
-  }
-  function renderDetail(td, detail) {
-    td.replaceChildren();
-    var parts = String(detail).split(/\n(?=Q\d+: )/);
-    parts[0].split("\n").forEach(function (t) { line(td, t); });
-    if (parts.length < 2) return;
-    var box = document.createElement("details");
-    var sum = document.createElement("summary"); sum.textContent = "Show missed questions (" + (parts.length - 1) + ")"; box.append(sum);
-    box.open = opened.has(detail);
-    box.addEventListener("toggle", function () { if (box.open) opened.add(detail); else opened.delete(detail); });
-    parts.slice(1).forEach(function (block) {
-      var q = document.createElement("div"); q.className = "q";
-      block.split("\n").forEach(function (t) {
-        var s = t.trim();
-        var cls = s.indexOf("Chose:") === 0 ? "bad" : s.indexOf("Correct:") === 0 ? "good" : s.indexOf("Why:") === 0 ? "why" : "";
-        line(q, s, cls);
-      });
-      box.append(q);
-    });
-    td.append(box);
-  }
-
-  async function load() {
-    var s = await sb.auth.getSession();
-    if (!s.data.session) { $("msg").textContent = "Sign in on the dashboard first, then reopen this page."; return; }
-    var res = await sb.rpc("admin_users");
-    if (res.error) {
-      $("cards").replaceChildren(); $("rows").replaceChildren(); $("log").replaceChildren(); $("table").hidden = true;
-      $("msg").textContent = res.error.code === "42501" ? "Not allowed." : "Error: " + res.error.message;
-      return;
-    }
-    var isBoss = (await sb.rpc("is_super")).data === true;
-    var now = Date.now(), online = 0, today = 0, week = 0;
-    $("rows").replaceChildren();
-    res.data.forEach(function (u) {
-      var seen = u.last_seen ? Date.parse(u.last_seen) : 0;
-      var isOn = now - seen < 5 * 60000;
-      if (isOn) online++;
-      if (seen && day(seen) === day(now)) today++;
-      if (now - seen < 7 * 86400000) week++;
-      var tr = document.createElement("tr");
-      [u.full_name || "-", u.email, u.school || "-", u.role === "teacher" ? "Teacher" : u.role ? (u.consent || "Missing") : "-", isOn ? "Online" : "Offline", fmt(u.last_seen), u.class || "-", u.lessons, u.steps_done, fmt(u.joined)].forEach(function (v, i) {
-        var td = document.createElement("td"); td.textContent = v; if (i === 4 && isOn) td.className = "on"; tr.append(td);
-      });
-      if (u.role === "student" && !u.consent) {
-        var b = document.createElement("button"); b.textContent = "Record consent";
-        b.addEventListener("click", async function () {
-          var parent = window.prompt("Parent or guardian who gave consent for " + (u.full_name || u.email) + ":");
-          if (parent) await run("record_consent", { p_user: u.user_id, p_parent: parent });
-        });
-        tr.cells[3].replaceChildren(b);
-      }
-      if (u.role === "student" && u.consent) {
-        var edit = document.createElement("button"); edit.textContent = "Edit name"; edit.style.marginLeft = "8px";
-        edit.addEventListener("click", async function () {
-          var parent = window.prompt("Parent or guardian's full name:", u.consent);
-          if (parent) await run("record_consent", { p_user: u.user_id, p_parent: parent });
-        });
-        tr.cells[3].append(edit);
-      }
-      if (isBoss) {
-        var del = document.createElement("button"); del.textContent = "Delete user";
-        del.addEventListener("click", async function () {
-          var typed = window.prompt("This permanently deletes " + u.email + " and all their data. Type the email to confirm:");
-          if (typed && typed.trim().toLowerCase() === u.email.toLowerCase()) await run("admin_delete_user", { p_user: u.user_id });
-        });
-        var cell = document.createElement("td"); cell.append(del); tr.append(cell);
-      }
-      var view = document.createElement("button"); view.textContent = "View lessons";
-      view.addEventListener("click", function () { showLessons(u); });
-      var viewCell = document.createElement("td"); viewCell.append(view); tr.append(viewCell);
-      $("rows").append(tr);
-    });
-    $("cards").replaceChildren();
-    [["Online now", online], ["Active today", today], ["Active in 7 days", week], ["Total users", res.data.length]].forEach(function (c) {
-      var d = document.createElement("div"); d.className = "card";
-      var b = document.createElement("b"); b.textContent = c[1];
-      d.append(b, c[0]); $("cards").append(d);
-    });
-    $("table").hidden = false;
-    var boss = await sb.rpc("is_super");
-    $("super").hidden = boss.data !== true;
-    var list = await sb.rpc("school_list");
-    $("schools").replaceChildren();
-    (list.data || []).forEach(function (s) {
-      var li = document.createElement("li"); li.textContent = s.name + " | code: " + s.code + " | students: " + s.students; $("schools").append(li);
-    });
-    var act = await sb.rpc("admin_activity");
-    if (act.error) { $("msg").textContent = "Error: " + act.error.message; return; }
-    $("log").replaceChildren();
-    act.data.forEach(function (a) {
-      var tr = document.createElement("tr");
-      [fmt(a.at), a.full_name || "-", a.email, a.action, a.detail || ""].forEach(function (v) {
-        var td = document.createElement("td"); td.textContent = v; if (tr.cells.length === 4) { td.className = "detail"; renderDetail(td, v); } tr.append(td);
-      });
-      if (isBoss) {
-        var del = document.createElement("button"); del.textContent = "Delete";
-        del.addEventListener("click", async function () {
-          if (window.confirm("Delete this entry?")) await run("admin_delete_entry", { p_id: a.id });
-        });
-        var cell = document.createElement("td"); cell.append(del); tr.append(cell);
-      }
-      $("log").append(tr);
-    });
-    filter();
-    $("msg").textContent = "Updated " + fmt(Date.now());
-  }
   await load();
   setInterval(load, 60000);
 })().catch(function (e) { document.getElementById("msg").textContent = "Error: " + e.message; });

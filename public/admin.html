@@ -182,11 +182,11 @@
 
     <section data-section="assignments" hidden>
       <div class="panel">
-        <div class="panel-head"><h2>Assignments</h2></div>
-        <form id="newAssignment"><select id="aClass"><option value="">All classes</option><option>JSS1</option><option>JSS2</option><option>JSS3</option><option>SSS1</option><option>SSS2</option><option>SSS3</option></select><input id="aSubject" placeholder="Subject" maxlength="60"><input id="aTopic" placeholder="Topic, e.g. Fractions" required minlength="3" maxlength="120"><label>Due <input id="aDue" type="date"></label><button class="btn primary">Set assignment</button></form>
-        <div class="wrap"><table><thead><tr><th>Class</th><th>Subject</th><th>Topic</th><th>Due</th><th>Finished</th><th>In progress</th><th></th></tr></thead><tbody id="assignmentRows"></tbody></table></div>
+        <div class="panel-head"><h2>Classwork and assignments</h2></div>
+        <form id="newAssignment"><select id="aKind"><option>Classwork</option><option>Assignment</option></select><select id="aClass"><option value="">All classes</option><option>JSS1</option><option>JSS2</option><option>JSS3</option><option>SSS1</option><option>SSS2</option><option>SSS3</option></select><input id="aSubject" placeholder="Subject" maxlength="60"><input id="aTopic" placeholder="Topic, e.g. Fractions" required minlength="3" maxlength="120"><label>Due <input id="aDue" type="date"></label><textarea id="aText" rows="5" maxlength="4000" style="flex-basis:100%;width:100%;font:inherit;padding:10px" placeholder="What you taught today, and your questions. Students type their answers. Leave empty to have them study the topic as a lesson."></textarea><button class="btn primary">Send to students</button></form>
+        <div class="wrap"><table><thead><tr><th>Type</th><th>Class</th><th>Subject</th><th>Topic</th><th>Teacher</th><th>Due</th><th>Done</th><th></th></tr></thead><tbody id="assignmentRows"></tbody></table></div>
         <div class="panel-head" id="progressHead" hidden><h2 id="progressTitle"></h2></div>
-        <div class="wrap" id="progressWrap" hidden><table><thead><tr><th>Student</th><th>Progress</th></tr></thead><tbody id="progressRows"></tbody></table></div>
+        <div class="wrap" id="progressWrap" hidden><table><thead><tr><th>Student</th><th>Progress</th><th>Answer</th><th>Mark and comment</th></tr></thead><tbody id="progressRows"></tbody></table></div>
       </div>
     </section>
 
@@ -229,7 +229,7 @@
   document.body.className = portal;
   var VIEWS = isBoss
     ? [["overview", "Overview"], ["schools", "Schools"], ["staff", "School admins"], ["users", "Users"], ["access", "Access"], ["activity", "Activity"]]
-    : [["overview", "Overview"], ["users", "Students"], ["assignments", "Assignments"], ["weak", "Weak topics"], ["staff", "Staff"], ["profile", "My profile"], ["settings", "Join code"], ["activity", "Activity"]];
+    : [["overview", "Overview"], ["users", "Students"], ["assignments", "Classwork"], ["weak", "Weak topics"], ["staff", "Staff"], ["profile", "My profile"], ["settings", "Join code"], ["activity", "Activity"]];
   VIEWS.forEach(function (v, i) { var b = document.createElement("button"); b.dataset.view = v[0]; b.textContent = v[1]; if (!i) b.className = "active"; $("nav").append(b); });
   $("roleName").textContent = isBoss ? "Super Admin" : "School Admin";
   document.title = (isBoss ? "Super Admin" : "School Admin") + " | StudyGuide";
@@ -335,7 +335,18 @@
     if (r.error) { window.alert(r.error.message); return; }
     $("progressTitle").textContent = "Progress: " + a.topic;
     fill($("progressRows"), r.data.map(function (x) {
-      return row([person(x.full_name, x.email), !x.total ? badge("Not started") : x.done >= x.total ? badge("Finished", "green") : badge(x.done + " of " + x.total, "amber")]);
+      var status = a.instructions ? (x.mark ? badge("Marked", "green") : x.answer ? badge("Handed in", "amber") : badge("Not handed in"))
+        : !x.total ? badge("Not started") : x.done >= x.total ? badge("Finished", "green") : badge(x.done + " of " + x.total, "amber");
+      var answer = el("div", "", x.answer || "-"); answer.style.cssText = "white-space:pre-wrap;max-width:360px;min-width:160px";
+      var box = el("div", "actions");
+      if (x.answer) {
+        var mark = el("input"); mark.placeholder = "Mark e.g. 8/10"; mark.value = x.mark || ""; mark.style.cssText = "width:110px;min-width:0";
+        var note = el("input"); note.placeholder = "Comment"; note.value = x.comment || "";
+        box.append(mark, note, button("Save", "primary", async function () {
+          if (await run("mark_work", { p_id: a.id, p_user: x.user_id, p_mark: mark.value, p_comment: note.value })) window.alert("Saved.");
+        }));
+      }
+      return row([person(x.full_name, x.email), status, answer, box]);
     }), "No students with parental consent yet.");
     $("progressHead").hidden = false; $("progressWrap").hidden = false;
   }
@@ -343,10 +354,10 @@
     var r = await Promise.all([sb.rpc("school_assignments"), sb.rpc("weak_topics")]);
     fill($("assignmentRows"), (r[0].data || []).map(function (a) {
       var box = el("div", "actions");
-      box.append(button("Students", "", function () { showProgress(a); }), button("Delete", "danger", function () {
+      box.append(button("View answers", "", function () { showProgress(a); }), button("Delete", "danger", function () {
         if (window.confirm("Delete this assignment?")) { $("progressHead").hidden = true; $("progressWrap").hidden = true; run("delete_assignment", { p_id: a.id }); }
       }));
-      return row([a.class || "All", a.subject || "-", a.topic, a.due || "-", a.finished + " of " + a.students, a.started, box]);
+      return row([a.kind, a.class || "All", a.subject || "-", a.topic, a.teacher || "-", a.due || "-", a.finished + " of " + a.students, box]);
     }), r[0].error ? r[0].error.message : "No assignments yet.");
     fill($("weakRows"), (r[1].data || []).map(function (w) { return row([w.topic || "-", w.students_failed, w.failed, w.passed]); }),
       r[1].error ? r[1].error.message : "No failed drills or reviews yet.");
@@ -580,7 +591,7 @@
     var plan = plans[$("planCode").value] || {};
     $("planUntil").value = plan.paid_until || ""; $("planMax").value = plan.max_students != null ? plan.max_students : "";
   });
-  onSubmit("newAssignment", "create_assignment", function () { return { p_class: $("aClass").value, p_subject: $("aSubject").value, p_topic: $("aTopic").value, p_due: $("aDue").value || null }; });
+  onSubmit("newAssignment", "create_work", function () { return { p_kind: $("aKind").value, p_instructions: $("aText").value, p_class: $("aClass").value, p_subject: $("aSubject").value, p_topic: $("aTopic").value, p_due: $("aDue").value || null }; });
   onSubmit("newSchool", "create_school", function () { return { p_name: $("schoolName").value }; });
   onSubmit("newTeacher", "set_teacher", function () { return { p_email: $("teacherEmail").value, p_code: $("teacherCode").value }; });
   onSubmit("newStaff", "add_school_admin", function () { return { p_email: $("staffEmail").value }; });

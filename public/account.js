@@ -267,20 +267,42 @@
     var r = await sb.rpc("my_assignments");
     if (r.error) { window.alert(r.error.message); return; }
     var back = el("div");
-    back.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px";
+    back.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:12px";
     var card = el("div");
-    card.style.cssText = "background:#19191d;color:#eee;border-radius:14px;padding:20px;width:100%;max-width:460px;max-height:85vh;overflow:auto";
-    card.append(el("h3", "", "My assignments"));
+    card.style.cssText = "background:#19191d;color:#eee;border-radius:14px;padding:18px;width:100%;max-width:520px;max-height:88vh;overflow:auto;text-align:left";
+    var close = el("button", "btn btn-primary", "Close"); close.type = "button";
+    close.addEventListener("click", function () { back.remove(); if (typeof notifyAssignments === "function") notifyAssignments(); });
+    card.append(el("h3", "", "My classwork and assignments"));
     r.data.forEach(function (x) {
-      var item = el("div"); item.style.cssText = "border-top:1px solid #333;padding:12px 0";
-      var state = !x.total ? "Not started" : x.done >= x.total ? "Finished" : x.done + " of " + x.total + " steps";
-      item.append(el("strong", "", (x.subject ? x.subject + ": " : "") + x.topic),
-        el("div", "", state + (x.due ? " | Due " + x.due : "")));
+      var item = el("div"); item.style.cssText = "border-top:1px solid #333;padding:14px 0";
+      var written = Boolean(x.instructions);
+      var state = written ? (x.mark ? "Marked: " + x.mark : x.answer ? "Handed in" : "Not handed in")
+        : !x.total ? "Not started" : x.done >= x.total ? "Finished" : x.done + " of " + x.total + " steps";
+      item.append(el("strong", "", x.kind + " | " + (x.subject ? x.subject + ": " : "") + x.topic),
+        el("div", "", [state, x.due ? "Due " + x.due : "", x.teacher].filter(Boolean).join(" | ")));
+      if (!written) {
+        item.append(el("p", "", "Create a lesson in My Lessons and type the topic exactly as shown."));
+      } else {
+        var text = el("p", "", x.instructions); text.style.whiteSpace = "pre-wrap";
+        var box = el("textarea"); box.rows = 5; box.maxLength = 4000; box.value = x.answer || ""; box.placeholder = "Type your answer";
+        box.style.cssText = "width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #444;background:#0f0f12;color:#eee;font:inherit";
+        box.readOnly = Boolean(x.mark);
+        item.append(text, box);
+        if (x.comment) item.append(el("p", "", "Teacher: " + x.comment));
+        if (!x.mark) {
+          var msg = el("span", "", "");
+          var send = el("button", "btn btn-primary", x.answer ? "Send again" : "Hand in"); send.type = "button";
+          send.addEventListener("click", async function () {
+            send.disabled = true; msg.textContent = " Sending...";
+            var done = await sb.rpc("submit_work", { p_id: x.id, p_answer: box.value });
+            send.disabled = false; msg.textContent = done.error ? " " + done.error.message : " Handed in.";
+          });
+          item.append(send, msg);
+        }
+      }
       card.append(item);
     });
-    card.append(el("p", "", r.data.length ? "To do one, create a lesson in My Lessons and type the topic exactly as shown." : "No assignments yet."));
-    var close = el("button", "btn btn-primary", "Close"); close.type = "button";
-    close.addEventListener("click", function () { back.remove(); });
+    if (!r.data.length) card.append(el("p", "", "Nothing to do yet."));
     card.append(close); back.append(card); document.body.append(back);
   }
 
@@ -358,7 +380,7 @@
       var r = await sb.rpc("join_school", { p_code: code });
       window.alert(r.error ? r.error.message : "You have joined " + r.data + ".");
     });
-    var tasks = el("button", "account-signout", "My assignments"); tasks.type = "button"; tasks.addEventListener("click", showAssignments);
+    var tasks = el("button", "account-signout", "My classwork"); tasks.type = "button"; tasks.addEventListener("click", showAssignments);
     menu.append(tasks, join, out); box.append(avatar, menu);
   }
 

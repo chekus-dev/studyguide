@@ -199,6 +199,45 @@
     }).observe(box, { childList: true, characterData: true, subtree: true });
   })();
 
+  // ---------- visitors need approval ----------
+  var CONTACT = 'chekusjoseph@yahoo.com';
+  var lock = null;
+  async function checkAccess() {
+    if (!sb || !session) return;
+    var r = await sb.rpc("has_access");
+    if (r.error) { console.warn("Access check failed:", r.error.message); return; }
+    if (r.data === true) { if (lock) { lock.remove(); lock = null; } return; }
+    if (lock) return;
+    closeModal();
+    lock = el("div");
+    lock.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:#0b0b0d;color:#eee;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center";
+    var button = function (text, onClick) {
+      var b = el("button", "", text); b.type = "button";
+      b.style.cssText = "width:100%;max-width:280px;padding:12px;border:0;border-radius:10px;background:#d4d820;color:#111;font-weight:700;cursor:pointer";
+      b.addEventListener("click", onClick); return b;
+    };
+    var code = el("input"); code.placeholder = "School code";
+    code.style.cssText = "width:100%;max-width:280px;padding:12px;border-radius:10px;border:1px solid #444;background:#19191d;color:#eee;text-align:center";
+    var msg = el("p", "", "");
+    lock.append(
+      el("h2", "", "Access needed"),
+      el("p", "", "To use StudyGuide, contact us first: " + CONTACT),
+      el("p", "", "Send this email address: " + session.user.email),
+      el("p", "", "School student? Enter your school code."),
+      code,
+      button("Join my school", async function () {
+        if (!code.value.trim()) return;
+        var j = await sb.rpc("join_school", { p_code: code.value.trim() });
+        if (j.error) { msg.textContent = j.error.message; return; }
+        location.reload();
+      }),
+      button("I have been approved", function () { location.reload(); }),
+      button("Sign out", signOut),
+      msg
+    );
+    document.body.append(lock);
+  }
+
   // ---------- library ----------
   function loadLib() {
     if (sb) return Promise.resolve(sb);
@@ -207,7 +246,7 @@
         sb = window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
         sb.auth.onAuthStateChange(function (event, s) {
           session = s;
-          if (s && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) { setTimeout(ping, 0); setTimeout(onSignedIn, 1500); }
+          if (s && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) { setTimeout(checkAccess, 0); setTimeout(ping, 0); setTimeout(onSignedIn, 1500); }
           if (event === "PASSWORD_RECOVERY") openModal("newpass");
           if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "TOKEN_REFRESHED") renderBox();
           if (event === "SIGNED_IN" && !ready && !syncing) setTimeout(function () { pull().catch(function (e) { console.error("StudyGuide sync failed:", e); setStatus("Could not sync"); }); }, 0);
@@ -283,6 +322,7 @@
     var title = el("h3"); var sub = el("p", "account-sub");
     var msg = el("p", "account-msg"); msg.setAttribute("role", "status");
     card.append(close, title, sub);
+    if (!session) card.append(el("p", "account-fine", "New here? Contact " + CONTACT + " for access. School students: create an account, then enter your school code."));
     if (!session) { close.style.display = "none"; modal.style.background = "#0b0b0d"; }
 
     var form = el("form", "account-form"); form.noValidate = true;

@@ -123,6 +123,14 @@
       </div>
     </section>
 
+    <section data-section="access" hidden>
+      <div class="panel">
+        <div class="panel-head"><h2>Approved visitors</h2></div>
+        <form id="newAccess"><input id="accessEmail" type="email" placeholder="Visitor's email" required><button class="btn primary">Give access</button></form>
+        <div class="wrap"><table><thead><tr><th>Email</th><th>Added</th><th></th></tr></thead><tbody id="accessRows"></tbody></table></div>
+      </div>
+    </section>
+
     <section data-section="staff" hidden>
       <div class="panel">
         <div class="panel-head"><h2>School admins</h2></div>
@@ -181,13 +189,13 @@
   var portal = location.pathname === "/school" ? "school" : "super", isBoss = portal === "super";
   document.body.className = portal;
   var VIEWS = isBoss
-    ? [["overview", "Overview"], ["schools", "Schools"], ["staff", "School admins"], ["users", "Users"], ["activity", "Activity"]]
+    ? [["overview", "Overview"], ["schools", "Schools"], ["staff", "School admins"], ["users", "Users"], ["access", "Access"], ["activity", "Activity"]]
     : [["overview", "Overview"], ["users", "Students"], ["staff", "Staff"], ["profile", "My profile"], ["settings", "Join code"], ["activity", "Activity"]];
   VIEWS.forEach(function (v, i) { var b = document.createElement("button"); b.dataset.view = v[0]; b.textContent = v[1]; if (!i) b.className = "active"; $("nav").append(b); });
   $("roleName").textContent = isBoss ? "Super Admin" : "School Admin";
   document.title = (isBoss ? "Super Admin" : "School Admin") + " | StudyGuide";
   $("peopleTitle").textContent = isBoss ? "Users outside school classes" : "Students";
-  if (!isBoss) $("newSchool").closest("section").remove(); else $("newStaff").remove();
+  if (!isBoss) $("newSchool").closest("section").remove(); else { $("newStaff").remove(); $("newAccess").closest("section").remove(); }
   if (isBoss) $("mineWrap").remove();
   var myClasses = [], profileFilled = false;
   ["JSS1", "JSS2", "JSS3", "SSS1", "SSS2", "SSS3"].forEach(function (c) {
@@ -353,6 +361,16 @@
     }), "No school admins yet.");
   }
 
+  // ---------- approved visitors ----------
+  async function drawAccess() {
+    var r = await sb.rpc("allowed_list");
+    fill($("accessRows"), (r.data || []).map(function (x) {
+      return row([x.email, fmt(x.added_at), button("Remove", "danger", function () {
+        if (window.confirm("Remove access for " + x.email + "?")) run("disallow_email", { p_email: x.email });
+      })]);
+    }), r.error ? r.error.message : "No approved visitors yet.");
+  }
+
   // ---------- my profile ----------
   // Filled once, so the one-minute refresh never overwrites what is being typed.
   function fillProfile(me) {
@@ -404,6 +422,7 @@
       fillProfile(staff.filter(function (t) { return t.email === myEmail; })[0]);
     }
     drawUsers(); drawActivity(); drawSchools();
+    if (isBoss) await drawAccess();
     $("msg").textContent = (isBoss ? "" : schools.map(function (x) { return x.name; }).join(", ") + " \u00b7 ") + "Updated " + fmt(Date.now());
   }
 
@@ -428,6 +447,7 @@
       if (await run(name, args())) form.reset();
     });
   }
+  onSubmit("newAccess", "allow_email", function () { return { p_email: $("accessEmail").value }; });
   onSubmit("newSchool", "create_school", function () { return { p_name: $("schoolName").value }; });
   onSubmit("newTeacher", "set_teacher", function () { return { p_email: $("teacherEmail").value, p_code: $("teacherCode").value }; });
   onSubmit("newStaff", "add_school_admin", function () { return { p_email: $("staffEmail").value }; });

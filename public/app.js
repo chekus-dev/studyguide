@@ -595,8 +595,10 @@ async function initRoadmap() {
   if (state.autoDrill) {
     state.autoDrill = false;
     saveState();
-    if (Array.isArray(state.reviewPassed) && state.reviewPassed[state.activeStep]) $("#mark-complete-btn").click();
+    sessionStorage.setItem("sg-open-drill", Date.now());
   }
+  // Still opens if account sync reloads the page
+  if (Date.now() - Number(sessionStorage.getItem("sg-open-drill")) < 60000 && Array.isArray(state.reviewPassed) && state.reviewPassed[state.activeStep]) $("#mark-complete-btn").click();
 
   try {
     $("#resource-list").innerHTML = "<p style='font-size:14px; color:var(--muted);'>Searching Google for links...</p>";

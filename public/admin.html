@@ -365,10 +365,15 @@
 
   // ---------- report card ----------
   async function showReport(u) {
-    var done = await Promise.all([sb.rpc("student_lessons", { p_user: u.user_id }), sb.rpc("student_results", { p_user: u.user_id })]);
+    var done = await Promise.all([sb.rpc("student_lessons", { p_user: u.user_id }), sb.rpc("student_results", { p_user: u.user_id }), sb.rpc("student_work", { p_user: u.user_id })]);
     var failed = done.filter(function (r) { return r.error; })[0];
     if (failed) { window.alert(failed.error.code === "42501" ? "Parent consent is needed before a report can be made." : failed.error.message); return; }
-    var lessons = done[0].data, results = done[1].data;
+    var lessons = done[0].data, results = done[1].data, work = done[2].data;
+    var finished = function (w) { return w.total > 0 && w.done >= w.total; };
+    var tally = function (kind) { var all = work.filter(function (w) { return w.kind === kind; }); return all.filter(finished).length + " of " + all.length; };
+    var marks = work.map(function (w) { return String(w.mark || "").match(/^\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*$/); })
+      .filter(function (m) { return m && Number(m[2]) > 0; });
+    var markAverage = marks.length ? Math.round(marks.reduce(function (n, m) { return n + m[1] / m[2]; }, 0) / marks.length * 100) + "%" : "-";
     var count = function (action) { return results.filter(function (r) { return r.action === action; }).length; };
     var exams = results.map(function (r) { return r.action === "Finished exam practice" && String(r.detail).split("\n")[0].match(/(\d+)\/(\d+)\s*$/); })
       .filter(function (m) { return m && Number(m[2]) > 0; });
@@ -393,6 +398,12 @@
       table(["Lessons", "Steps passed", "Reviews passed / failed", "Drills passed / failed", "Exam practice average"],
         [[lessons.length, lessons.reduce(function (n, l) { return n + l.steps_done; }, 0), count("Passed review") + " / " + count("Failed review"),
           count("Passed drill") + " / " + count("Failed drill"), average + " (" + exams.length + " taken)"]], ""),
+      el("h3", "", "Classwork and assignments"),
+      table(["Classwork done", "Assignments done", "Average mark"], [[tally("Classwork"), tally("Assignment"), markAverage + " (" + marks.length + " marked)"]], ""),
+      table(["Date given", "Type", "Topic", "Progress", "Mark", "Teacher's note"], work.slice(0, 20).map(function (w) {
+        var status = finished(w) ? (w.written ? "Handed in" : "Finished") : w.total && !w.written ? w.done + " of " + w.total + " steps" : "Not done";
+        return [new Date(w.given).toLocaleDateString("en-NG", { timeZone: "Africa/Lagos" }), w.kind, (w.subject ? w.subject + ": " : "") + w.topic, status, w.mark || "-", w.comment || "-"];
+      }), "No classwork or assignments yet."),
       el("h3", "", "Lessons"),
       table(["Subject", "Topic", "Steps passed"], lessons.map(function (l) {
         return [(l.subject || "-").replace(/_/g, " "), l.topic || "-", l.steps_done + " of " + l.steps_total];

@@ -110,6 +110,7 @@ app.use(AI_ROUTES, async (req, res, next) => {
   const today = new Date().toISOString().slice(0, 10);
   if (today !== aiDay) { aiDay = today; aiCounts.clear(); }
   const id = await userIdFromToken(req);
+  if (AUTH_ENABLED && !id) return res.status(401).json({ error: "Sign in to use StudyGuide." });
   const key = id || `ip:${req.ip}`;
   const used = aiCounts.get(key) || 0;
   if (used >= (id ? AI_LIMIT_USER : AI_LIMIT_GUEST)) {

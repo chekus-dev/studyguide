@@ -277,12 +277,13 @@
   function openModal(mode) {
     closeModal();
     modal = el("div", "account-modal");
-    modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
+    modal.addEventListener("click", function (e) { if (e.target === modal && session) closeModal(); });
     var card = el("div", "account-card"); card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
     var close = el("button", "account-close", "\u00d7"); close.type = "button"; close.setAttribute("aria-label", "Close"); close.addEventListener("click", closeModal);
     var title = el("h3"); var sub = el("p", "account-sub");
     var msg = el("p", "account-msg"); msg.setAttribute("role", "status");
     card.append(close, title, sub);
+    if (!session) { close.style.display = "none"; modal.style.background = "#0b0b0d"; }
 
     var form = el("form", "account-form"); form.noValidate = true;
     function field(label, type, name, auto) {
@@ -314,7 +315,7 @@
     } else {
       var signup = mode === "signup";
       title.textContent = signup ? "Create your account" : "Sign in";
-      sub.textContent = "Save your progress and continue on any device. Guests can keep using StudyGuide without an account.";
+      sub.textContent = "Save your progress and continue on any device.";
       submit.textContent = signup ? "Create account" : "Sign in";
       toggle.textContent = signup ? "I already have an account" : "Create an account";
       toggle.addEventListener("click", function () { openModal(signup ? "signin" : "signup"); });
@@ -361,18 +362,19 @@
       } catch (e) { say(friendly(e), true); } finally { busy(false); }
     });
   }
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeModal(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && session) closeModal(); });
 
   // ---------- start ----------
   async function start() {
     renderBox();
     try { if (sessionStorage.getItem("sg-synced-toast")) { sessionStorage.removeItem("sg-synced-toast"); if (typeof showToast === "function") showToast("Your saved progress was loaded.", "success"); } } catch (e) {}
     var oauthReturn = /[#?&](access_token|code|error_description)=/.test(location.hash + location.search);
-    if (!hasStoredSession() && !oauthReturn) return;   // guests: do not load the library at all
-    try { await loadLib(); } catch (e) { return; }
+    if (!hasStoredSession() && !oauthReturn) { openModal("signin"); return; }   // guests: do not load the library at all
+    try { await loadLib(); } catch (e) { openModal("signin"); return; }
     var got = await sb.auth.getSession();
     session = got.data && got.data.session;
     renderBox();
+    if (!session) openModal("signin");
     if (session) { try { await pull(); } catch (e) { setStatus("Could not sync"); } finally { ready = true; } }
   }
   start();

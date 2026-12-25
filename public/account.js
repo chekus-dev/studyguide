@@ -270,10 +270,18 @@
     var open = (r.data || []).filter(function (x) { return !x.total || x.done < x.total; }).length;
     if (notice) { notice.remove(); notice = null; }
     if (!open) return;
+    var key = r.data.map(function (x) { return x.id; }).join(",");
+    try { if (sessionStorage.getItem("sg-notice-off") === key) return; } catch (e) { /* storage blocked */ }
     notice = el("button", "", "You have " + open + (open === 1 ? " assignment" : " assignments") + " to do. Tap to view.");
     notice.type = "button";
     notice.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;width:max-content;max-width:92vw;padding:14px 20px;border:0;border-radius:12px;background:#d4d820;color:#111;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.45);cursor:pointer";
-    notice.addEventListener("click", showAssignments);
+    var cross = el("span", "", "\u00d7"); cross.setAttribute("aria-label", "Close"); cross.style.cssText = "display:inline-block;margin-left:12px;font-size:22px;line-height:1;vertical-align:middle";
+    notice.append(cross);
+    notice.addEventListener("click", function (e) {
+      try { sessionStorage.setItem("sg-notice-off", key); } catch (err) { /* storage blocked */ }
+      notice.remove(); notice = null;
+      if (e.target !== cross) showAssignments();
+    });
     document.body.append(notice);
   }
 

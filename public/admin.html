@@ -82,6 +82,8 @@
     #report textarea::placeholder{color:transparent}
     @page{margin:14mm}
   }
+  #rows td:last-child{position:sticky;right:0;background:#fff;box-shadow:-8px 0 8px -8px rgba(0,0,0,.25)}
+  #rows td.empty:last-child{position:static;box-shadow:none}
   dialog{border:0;border-radius:14px;padding:0;width:min(900px,94vw);box-shadow:0 24px 60px rgba(0,0,0,.3)}
   dialog::backdrop{background:rgba(17,24,39,.55)}
   @media (max-width:760px){

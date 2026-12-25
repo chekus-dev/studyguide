@@ -84,6 +84,27 @@
   }
   #rows td:last-child{position:sticky;right:0;background:#fff;box-shadow:-8px 0 8px -8px rgba(0,0,0,.25)}
   #rows td.empty:last-child{position:static;box-shadow:none}
+  #report .sheet{max-width:780px;gap:8px;font-size:13px}
+  #report .card-head{display:block;margin:0;text-align:center;border-bottom:3px double #14315c;padding-bottom:10px;color:#14315c}
+  #report .card-head h2{font-size:24px;text-transform:uppercase;letter-spacing:.04em}
+  #report .card-head h3{font-size:14px;font-weight:600;margin-top:2px}
+  #report h4{margin:4px 0 0;color:#14315c;text-transform:uppercase;font-size:12px;letter-spacing:.05em}
+  #report .details{display:grid;grid-template-columns:2fr 1fr 1fr;border:1px solid #14315c}
+  #report .details>div{padding:5px 8px;border:1px solid #c5cede;display:grid}
+  #report .label{font-size:10px;text-transform:uppercase;color:#555}
+  #report .line{border:0;border-bottom:1px dotted #777;border-radius:0;background:transparent;color:#111;font:inherit;font-weight:700;padding:0;width:100%}
+  #report select.line{appearance:none;font-weight:400}
+  #report th{background:#14315c;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #report th,#report td{border-color:#8795ad;padding:4px 7px;font-size:12px}
+  #report table.scores td:not(:first-child):not(:last-child),#report table.scores th:not(:first-child){text-align:center}
+  #report .overall{border:2px solid #14315c;padding:7px;text-align:center;font-weight:700;white-space:pre-wrap}
+  #report .key{font-size:10.5px;color:#555}
+  #report .halves{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+  #report .remark textarea{min-height:40px;height:40px;margin-top:4px}
+  #report .sign{display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px;margin-top:6px}
+  #report .sign>div{display:grid;align-content:end}
+  #report .blank{display:block;border-bottom:1px solid #555;height:18px}
+  @media print{ #report .line::placeholder{color:transparent} #report textarea{resize:none} }
   dialog{border:0;border-radius:14px;padding:0;width:min(900px,94vw);box-shadow:0 24px 60px rgba(0,0,0,.3)}
   dialog::backdrop{background:rgba(17,24,39,.55)}
   @media (max-width:760px){
@@ -364,59 +385,119 @@
   }
 
   // ---------- report card ----------
+  function gradeFor(score) {
+    var bands = [[75, "A1", "Excellent"], [70, "B2", "Very good"], [65, "B3", "Good"], [60, "C4", "Credit"], [55, "C5", "Credit"], [50, "C6", "Credit"], [45, "D7", "Pass"], [40, "E8", "Pass"], [0, "F9", "Fail"]];
+    return bands.filter(function (b) { return score >= b[0]; })[0];
+  }
+  function subjectName(text) {
+    var clean = String(text || "").replace(/_/g, " ").trim().toLowerCase();
+    return clean ? clean.replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }) : "General";
+  }
+  function percent(list) {
+    return list && list.length ? Math.round(list.reduce(function (n, v) { return n + v; }, 0) / list.length) : null;
+  }
   async function showReport(u) {
     var done = await Promise.all([sb.rpc("student_lessons", { p_user: u.user_id }), sb.rpc("student_results", { p_user: u.user_id }), sb.rpc("student_work", { p_user: u.user_id })]);
     var failed = done.filter(function (r) { return r.error; })[0];
     if (failed) { window.alert(failed.error.code === "42501" ? "Parent consent is needed before a report can be made." : failed.error.message); return; }
     var lessons = done[0].data, results = done[1].data, work = done[2].data;
-    var finished = function (w) { return w.total > 0 && w.done >= w.total; };
-    var tally = function (kind) { var all = work.filter(function (w) { return w.kind === kind; }); return all.filter(finished).length + " of " + all.length; };
-    var marks = work.map(function (w) { return String(w.mark || "").match(/^\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*$/); })
-      .filter(function (m) { return m && Number(m[2]) > 0; });
-    var markAverage = marks.length ? Math.round(marks.reduce(function (n, m) { return n + m[1] / m[2]; }, 0) / marks.length * 100) + "%" : "-";
-    var count = function (action) { return results.filter(function (r) { return r.action === action; }).length; };
-    var exams = results.map(function (r) { return r.action === "Finished exam practice" && String(r.detail).split("\n")[0].match(/(\d+)\/(\d+)\s*$/); })
-      .filter(function (m) { return m && Number(m[2]) > 0; });
-    var average = exams.length ? Math.round(exams.reduce(function (n, m) { return n + m[1] / m[2]; }, 0) / exams.length * 100) + "%" : "-";
-    function table(heads, rows, emptyText) {
-      var t = el("table"), head = el("tr");
+
+    // every score as a percentage, grouped by subject and type of work
+    var subjects = {};
+    function add(subject, column, got, outOf) {
+      if (!(Number(outOf) > 0)) return;
+      var name = subjectName(subject);
+      var s = subjects[name] || (subjects[name] = { Classwork: [], Assignment: [], drill: [], exam: [] });
+      s[column].push(Math.min(100, got / outOf * 100));
+    }
+    work.forEach(function (w) {
+      var m = String(w.mark || "").match(/^\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*$/);
+      if (m) add(w.subject, w.kind, Number(m[1]), Number(m[2]));
+    });
+    results.forEach(function (r) {
+      var lines = String(r.detail || "").split("\n");
+      if (r.action === "Finished exam practice") {
+        var e = lines[0].match(/^(?:[A-Z]{3,}\s+)?(.*?)\s*(\d+)\/(\d+)\s*$/);
+        if (e) add(e[1], "exam", Number(e[2]), Number(e[3]));
+      } else if (/drill$/.test(r.action)) {
+        var score = String(r.detail).match(/Score:\s*(\d+)\/(\d+)/);
+        if (score && lines[0].indexOf(":") > 0) add(lines[0].split(":")[0], "drill", Number(score[1]), Number(score[2]));
+      }
+    });
+
+    function table(heads, rows, emptyText, cls) {
+      var t = el("table", cls || ""), head = el("tr");
       heads.forEach(function (h) { head.append(el("th", "", h)); });
       t.append(head);
       rows.forEach(function (r) { t.append(row(r)); });
       if (!rows.length) { var tr = el("tr"), td = el("td", "", emptyText); td.colSpan = heads.length; tr.append(td); t.append(tr); }
       return t;
     }
+    var totals = [];
+    var subjectRows = Object.keys(subjects).sort().map(function (name) {
+      var s = subjects[name];
+      var scores = [percent(s.Classwork), percent(s.Assignment), percent(s.drill), percent(s.exam)];
+      var overall = percent(scores.filter(function (v) { return v !== null; }));
+      totals.push(overall);
+      var g = gradeFor(overall);
+      return [name].concat(scores.map(function (v) { return v === null ? "-" : v; }), [el("strong", "", String(overall)), el("strong", "", g[1]), g[2]]);
+    });
+    var average = percent(totals);
+
+    function info(label, value) {
+      var box = el("div"); box.append(el("span", "label", label), value instanceof Node ? value : el("strong", "", String(value))); return box;
+    }
+    function write(value, hint) { var i = el("input", "line"); i.value = value || ""; i.placeholder = hint || ""; return i; }
+    function rating() {
+      var pick = el("select", "line");
+      ["", "5 - Excellent", "4 - Very good", "3 - Good", "2 - Fair", "1 - Poor"].forEach(function (v) { pick.append(new Option(v || "-", v)); });
+      return pick;
+    }
+    function remark(title, signer) {
+      var box = el("div", "remark"), text = el("textarea"), sign = el("div", "sign");
+      text.placeholder = "Type the " + title.toLowerCase() + " before printing";
+      sign.append(info("Name", write(signer)), info("Signature", el("span", "blank")), info("Date", el("span", "blank")));
+      box.append(el("h4", "", title), text, sign);
+      return box;
+    }
+
     var bar = el("div", "bar");
     bar.append(button("Print or save as PDF", "primary", function () { window.print(); }), button("Close", "", function () { $("report").hidden = true; }));
-    var comment = el("textarea"); comment.placeholder = "Type your comment before printing";
-    $("reportSheet").replaceChildren(
-      bar,
-      el("h2", "", (schools[0] && schools[0].name) || "School"),
-      el("h3", "", "Student progress report"),
-      el("p", "", "Name: " + (u.full_name || u.email) + " | Class: " + (u.class || "-")),
-      el("p", "", "Date: " + new Date().toLocaleDateString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "long" })),
-      table(["Lessons", "Steps passed", "Reviews passed / failed", "Drills passed / failed", "Exam practice average"],
-        [[lessons.length, lessons.reduce(function (n, l) { return n + l.steps_done; }, 0), count("Passed review") + " / " + count("Failed review"),
-          count("Passed drill") + " / " + count("Failed drill"), average + " (" + exams.length + " taken)"]], ""),
-      el("h3", "", "Classwork and assignments"),
-      table(["Classwork done", "Assignments done", "Average mark"], [[tally("Classwork"), tally("Assignment"), markAverage + " (" + marks.length + " marked)"]], ""),
-      table(["Date given", "Type", "Topic", "Progress", "Mark", "Teacher's note"], work.slice(0, 20).map(function (w) {
-        var status = finished(w) ? (w.written ? "Handed in" : "Finished") : w.total && !w.written ? w.done + " of " + w.total + " steps" : "Not done";
-        return [new Date(w.given).toLocaleDateString("en-NG", { timeZone: "Africa/Lagos" }), w.kind, (w.subject ? w.subject + ": " : "") + w.topic, status, w.mark || "-", w.comment || "-"];
-      }), "No classwork or assignments yet."),
-      el("h3", "", "Lessons"),
-      table(["Subject", "Topic", "Steps passed"], lessons.map(function (l) {
-        return [(l.subject || "-").replace(/_/g, " "), l.topic || "-", l.steps_done + " of " + l.steps_total];
-      }), "No lessons yet."),
-      el("h3", "", "Latest results"),
-      table(["Date", "Result", "Details"], results.slice(0, 10).map(function (r) {
-        var lines = String(r.detail || "").split("\n");
-        var score = lines.filter(function (t) { return t.indexOf("Score:") === 0; })[0];
-        return [fmt(r.at), r.action, lines[0] + (score ? " (" + score + ")" : "")];
-      }), "No results yet."),
-      el("h3", "", "Teacher's comment"), comment,
-      el("p", "", "Teacher's signature: ______________________")
-    );
+
+    var head = el("header", "card-head");
+    head.append(el("h2", "", (schools[0] && schools[0].name) || "School"), el("h3", "", "Student's Termly Progress Report"));
+
+    var year = new Date().getMonth() >= 8 ? new Date().getFullYear() : new Date().getFullYear() - 1;
+    var details = el("div", "details");
+    details.append(info("Name of student", u.full_name || u.email), info("Class", u.class || "-"), info("Session", write(year + "/" + (year + 1))),
+      info("Term", write("", "e.g. First Term")), info("Date issued", new Date().toLocaleDateString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "long" })),
+      info("Next term begins", write("")));
+
+    var count = function (action) { return results.filter(function (r) { return r.action === action; }).length; };
+    var finished = function (w) { return w.total > 0 && w.done >= w.total; };
+    var tally = function (kind) { var all = work.filter(function (w) { return w.kind === kind; }); return all.filter(finished).length + " of " + all.length; };
+
+    var traits = table(["Conduct and attitude", "Rating"], ["Punctuality", "Neatness", "Class participation", "Behaviour"].map(function (t) { return [t, rating()]; }), "", "half");
+    var summary = table(["Work summary", "Total"], [
+      ["Classwork done", tally("Classwork")], ["Assignments done", tally("Assignment")], ["Lessons started", lessons.length],
+      ["Lesson steps passed", lessons.reduce(function (n, l) { return n + l.steps_done; }, 0)],
+      ["Drills passed / failed", count("Passed drill") + " / " + count("Failed drill")]
+    ], "", "half");
+    var halves = el("div", "halves"); halves.append(summary, traits);
+
+    var notes = work.filter(function (w) { return w.comment; }).slice(0, 4).map(function (w) { return [w.topic, w.mark || "-", w.comment]; });
+    var parts = [bar, head, details,
+      el("h4", "", "Academic performance (%)"),
+      table(["Subject", "Classwork", "Assignment", "Drills", "Exam practice", "Average", "Grade", "Remark"], subjectRows, "No marked work yet.", "scores"),
+      el("div", "overall", average === null ? "Overall average: not yet available" :
+        "Subjects: " + totals.length + "   |   Overall average: " + average + "%   |   Grade: " + gradeFor(average)[1] + " (" + gradeFor(average)[2] + ")"),
+      el("p", "key", "Grades: A1 75-100, B2 70-74, B3 65-69, C4 60-64, C5 55-59, C6 50-54, D7 45-49, E8 40-44, F9 0-39"),
+      halves];
+    if (notes.length) parts.push(el("h4", "", "Notes on marked work"), table(["Topic", "Mark", "Teacher's note"], notes, ""));
+    var mine = staff.filter(function (t) { return (t.classes || []).indexOf(u.class) !== -1 && t.job_title === "Class teacher"; })[0];
+    parts.push(remark("Class teacher's remark", mine && mine.full_name), remark("Principal's remark", ""),
+      el("p", "key", "Scores come from work recorded in StudyGuide. This is a progress report, not an official examination result."));
+    $("reportSheet").replaceChildren.apply($("reportSheet"), parts);
     $("report").hidden = false;
     $("report").scrollTop = 0;
   }

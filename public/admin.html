@@ -59,6 +59,12 @@
   .q{background:#f9fafb;border-left:3px solid var(--brand);border-radius:6px;padding:8px 12px;margin:8px 0}
   .bad{color:var(--red)} .good{color:var(--green)} .why{color:var(--muted)}
   summary{cursor:pointer;color:var(--brand);font-weight:600;margin-top:4px}
+  #profileForm{display:grid;gap:14px;max-width:560px;border:0}
+  #profileForm label{display:grid;gap:5px;font-weight:600}
+  fieldset{border:1px solid var(--line);border-radius:8px;display:flex;gap:14px;flex-wrap:wrap;padding:10px 12px}
+  fieldset label{display:flex!important;align-items:center;gap:6px!important;font-weight:400!important}
+  fieldset input,.tools label input{min-width:0}
+  .tools label{display:flex;align-items:center;gap:6px}
   dialog{border:0;border-radius:14px;padding:0;width:min(900px,94vw);box-shadow:0 24px 60px rgba(0,0,0,.3)}
   dialog::backdrop{background:rgba(17,24,39,.55)}
   @media (max-width:760px){
@@ -100,6 +106,7 @@
           <div class="tools">
             <input id="userSearch" placeholder="Search name, email or school">
             <select id="statusFilter"><option value="">All statuses</option><option value="Online">Online</option><option value="Offline">Offline</option></select>
+            <label id="mineWrap"><input type="checkbox" id="mineOnly">My classes only</label>
             <button class="btn" id="exportUsers">Export CSV</button>
           </div>
         </div>
@@ -120,7 +127,21 @@
       <div class="panel">
         <div class="panel-head"><h2>School admins</h2></div>
         <form id="newStaff"><input id="staffEmail" type="email" placeholder="Colleague's email" required><button class="btn primary">Add school admin</button></form>
-        <div class="wrap"><table><thead><tr><th>Name</th><th>School</th><th></th></tr></thead><tbody id="staffRows"></tbody></table></div>
+        <div class="wrap"><table><thead><tr><th>Name</th><th>School</th><th>Role</th><th>Classes</th><th>Subjects</th><th>Phone</th><th></th></tr></thead><tbody id="staffRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <section data-section="profile" hidden>
+      <div class="panel">
+        <div class="panel-head"><h2>My profile</h2></div>
+        <form id="profileForm">
+          <label>Full name<input id="pName" required minlength="3" maxlength="80"></label>
+          <label>Role in the school<select id="pTitle"><option value="">Choose a role</option><option>Class teacher</option><option>Subject teacher</option><option>Head of department</option><option>Vice principal</option><option>Principal</option><option>ICT administrator</option></select></label>
+          <fieldset id="pClasses"><legend>Classes I teach</legend></fieldset>
+          <label>Subjects I teach<input id="pSubjects" placeholder="e.g. Mathematics, Basic Science" maxlength="300"></label>
+          <label>Phone (optional)<input id="pPhone" type="tel" maxlength="30"></label>
+          <div><button class="btn primary">Save profile</button></div>
+        </form>
       </div>
     </section>
 
@@ -161,12 +182,18 @@
   document.body.className = portal;
   var VIEWS = isBoss
     ? [["overview", "Overview"], ["schools", "Schools"], ["staff", "School admins"], ["users", "Users"], ["activity", "Activity"]]
-    : [["overview", "Overview"], ["users", "Students"], ["staff", "Staff"], ["settings", "Join code"], ["activity", "Activity"]];
+    : [["overview", "Overview"], ["users", "Students"], ["staff", "Staff"], ["profile", "My profile"], ["settings", "Join code"], ["activity", "Activity"]];
   VIEWS.forEach(function (v, i) { var b = document.createElement("button"); b.dataset.view = v[0]; b.textContent = v[1]; if (!i) b.className = "active"; $("nav").append(b); });
   $("roleName").textContent = isBoss ? "Super Admin" : "School Admin";
   document.title = (isBoss ? "Super Admin" : "School Admin") + " | StudyGuide";
   $("peopleTitle").textContent = isBoss ? "Users outside school classes" : "Students";
   if (!isBoss) $("newSchool").closest("section").remove(); else $("newStaff").remove();
+  if (isBoss) $("mineWrap").remove();
+  var myClasses = [], profileFilled = false;
+  ["JSS1", "JSS2", "JSS3", "SSS1", "SSS2", "SSS3"].forEach(function (c) {
+    var label = document.createElement("label"), box = document.createElement("input");
+    box.type = "checkbox"; box.value = c; label.append(box, c); $("pClasses").append(label);
+  });
   var cfg = await (await fetch("/admin-config")).json();
   var sb = window.supabase.createClient(cfg.url, cfg.anonKey);
 
@@ -223,6 +250,7 @@
   function shownUsers() {
     var q = $("userSearch").value.toLowerCase(), status = $("statusFilter").value;
     return users.filter(function (u) {
+      if (!isBoss && $("mineOnly").checked && myClasses.indexOf(u.class) === -1) return false;
       return [u.full_name, u.email, u.school].join(" ").toLowerCase().includes(q) && (!status || (isOnline(u) ? "Online" : "Offline") === status);
     });
   }
@@ -319,10 +347,21 @@
       $("teacherCode").value = chosen;
     }
     fill($("staffRows"), staff.map(function (t) {
-      return row([person(t.full_name, t.email), t.school, button("Remove", "danger", function () {
+      return row([person(t.full_name, t.email), t.school, t.job_title || "-", (t.classes || []).join(", ") || "-", t.subjects || "-", t.phone || "-", button("Remove", "danger", function () {
         if (window.confirm("Remove " + t.email + " as school admin?")) run("remove_school_admin", { p_user: t.user_id });
       })]);
     }), "No school admins yet.");
+  }
+
+  // ---------- my profile ----------
+  // Filled once, so the one-minute refresh never overwrites what is being typed.
+  function fillProfile(me) {
+    myClasses = (me && me.classes) || [];
+    if (profileFilled || !me) return;
+    profileFilled = true;
+    $("pName").value = me.full_name || ""; $("pTitle").value = me.job_title || "";
+    $("pSubjects").value = me.subjects || ""; $("pPhone").value = me.phone || "";
+    $("pClasses").querySelectorAll("input").forEach(function (b) { b.checked = myClasses.indexOf(b.value) !== -1; });
   }
 
   // ---------- load ----------
@@ -360,6 +399,10 @@
     $("actionFilter").replaceChildren(new Option("All actions", ""));
     Array.from(new Set(entries.map(function (a) { return a.action; }))).sort().forEach(function (a) { $("actionFilter").append(new Option(a, a)); });
     $("actionFilter").value = chosen;
+    if (!isBoss) {
+      var myEmail = s.data.session.user.email;
+      fillProfile(staff.filter(function (t) { return t.email === myEmail; })[0]);
+    }
     drawUsers(); drawActivity(); drawSchools();
     $("msg").textContent = (isBoss ? "" : schools.map(function (x) { return x.name; }).join(", ") + " \u00b7 ") + "Updated " + fmt(Date.now());
   }
@@ -388,6 +431,15 @@
   onSubmit("newSchool", "create_school", function () { return { p_name: $("schoolName").value }; });
   onSubmit("newTeacher", "set_teacher", function () { return { p_email: $("teacherEmail").value, p_code: $("teacherCode").value }; });
   onSubmit("newStaff", "add_school_admin", function () { return { p_email: $("staffEmail").value }; });
+
+  if (!isBoss) {
+    $("mineOnly").addEventListener("change", drawUsers);
+    $("profileForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var classes = Array.from($("pClasses").querySelectorAll("input:checked")).map(function (b) { return b.value; });
+      if (await run("save_my_profile", { p_name: $("pName").value, p_title: $("pTitle").value, p_classes: classes, p_subjects: $("pSubjects").value, p_phone: $("pPhone").value })) window.alert("Profile saved.");
+    });
+  }
 
   await load();
   setInterval(load, 60000);

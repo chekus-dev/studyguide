@@ -200,6 +200,14 @@
     catch (e) { return session; }
   }
 
+  // ---------- requests sent before this file loaded ----------
+  window.sgToken = function () { return freshSession().then(function (s) { return s && s.access_token; }); };
+  (window.sgEarly || []).splice(0).forEach(function (early) {
+    early.copy.then(function (response) {
+      return freshSession().then(function () { if (session && response && response.ok) track(early.input, early.init, response); });
+    }).catch(function () {});
+  });
+
   // ---------- drill pass or fail ----------
   var lastDrill = "";
   (function watchDrill() {

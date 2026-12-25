@@ -206,7 +206,7 @@
     if (!sb || !session) return;
     var r = await sb.rpc("has_access");
     if (r.error) { console.warn("Access check failed:", r.error.message); return; }
-    if (r.data === true) { if (lock) { lock.remove(); lock = null; } return; }
+    if (r.data === true) { notifyAssignments(); if (lock) { lock.remove(); lock = null; } return; }
     var saved = (session.user.user_metadata || {}).school_code;
     if (saved) { var joined = await sb.rpc("join_school", { p_code: saved }); if (!joined.error) { location.reload(); return; } }
     if (lock) return;
@@ -260,6 +260,21 @@
     var close = el("button", "btn btn-primary", "Close"); close.type = "button";
     close.addEventListener("click", function () { back.remove(); });
     card.append(close); back.append(card); document.body.append(back);
+  }
+
+  // ---------- notice for unfinished assignments ----------
+  var notice = null;
+  async function notifyAssignments() {
+    var r = await sb.rpc("my_assignments");
+    if (r.error) { console.warn("Assignments:", r.error.message); return; }
+    var open = (r.data || []).filter(function (x) { return !x.total || x.done < x.total; }).length;
+    if (notice) { notice.remove(); notice = null; }
+    if (!open) return;
+    notice = el("button", "", "You have " + open + (open === 1 ? " assignment" : " assignments") + " to do. Tap to view.");
+    notice.type = "button";
+    notice.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;width:max-content;max-width:92vw;padding:14px 20px;border:0;border-radius:12px;background:#d4d820;color:#111;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.45);cursor:pointer";
+    notice.addEventListener("click", showAssignments);
+    document.body.append(notice);
   }
 
   // ---------- library ----------

@@ -195,7 +195,7 @@
   $("roleName").textContent = isBoss ? "Super Admin" : "School Admin";
   document.title = (isBoss ? "Super Admin" : "School Admin") + " | StudyGuide";
   $("peopleTitle").textContent = isBoss ? "Users outside school classes" : "Students";
-  if (!isBoss) $("newSchool").closest("section").remove(); else { $("newStaff").remove(); $("newAccess").closest("section").remove(); }
+  if (!isBoss) { $("newSchool").closest("section").remove(); $("newAccess").closest("section").remove(); } else $("newStaff").remove();
   if (isBoss) $("mineWrap").remove();
   var myClasses = [], profileFilled = false;
   ["JSS1", "JSS2", "JSS3", "SSS1", "SSS2", "SSS3"].forEach(function (c) {

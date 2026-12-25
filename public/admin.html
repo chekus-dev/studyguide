@@ -7,6 +7,7 @@
 <title>Admin Console | StudyGuide</title>
 <style>
   :root{--bg:#f5f6fa;--card:#fff;--line:#e5e7ef;--text:#111827;--muted:#6b7280;--brand:#4f46e5;--side:#111827;--green:#047857;--red:#b91c1c;--amber:#92400e}
+  body.school{--brand:#0f766e;--side:#062e2b}
   *{box-sizing:border-box}
   [hidden]{display:none!important}
   body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif}
@@ -15,7 +16,7 @@
   .brand{font-weight:700;font-size:17px;color:#fff;padding:0 10px 20px}
   .brand small{display:block;font-size:12px;font-weight:500;color:#9ca3af}
   nav button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:10px 12px;border-radius:8px;cursor:pointer;margin-bottom:2px}
-  nav button:hover{background:#1f2937}
+  nav button:hover{background:rgba(255,255,255,.08)}
   nav button.active{background:var(--brand);color:#fff;font-weight:600}
   aside a{display:block;color:#9ca3af;text-decoration:none;padding:16px 12px}
   main{padding:24px 28px 48px;min-width:0}
@@ -46,7 +47,7 @@
   tbody tr:hover{background:#fafaff}
   .who{display:flex;align-items:center;gap:10px}
   .who small{display:block;color:var(--muted)}
-  .avatar{width:34px;height:34px;border-radius:50%;background:#eef2ff;color:var(--brand);display:grid;place-items:center;font-weight:700;flex:none}
+  .avatar{width:34px;height:34px;border-radius:50%;background:#f3f4f6;color:var(--brand);display:grid;place-items:center;font-weight:700;flex:none}
   .badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;background:#f3f4f6;color:#4b5563}
   .badge.green{background:#ecfdf5;color:var(--green)}
   .badge.red{background:#fef2f2;color:var(--red)}
@@ -76,12 +77,7 @@
 <div class="app">
   <aside>
     <div class="brand">StudyGuide<small id="roleName">Admin Console</small></div>
-    <nav id="nav">
-      <button data-view="overview" class="active">Overview</button>
-      <button data-view="users">People</button>
-      <button data-view="schools">Schools</button>
-      <button data-view="activity">Activity</button>
-    </nav>
+    <nav id="nav"></nav>
     <a href="/dashboard">&larr; Back to the app</a>
   </aside>
   <main>
@@ -100,26 +96,38 @@
 
     <section data-section="users" hidden>
       <div class="panel">
-        <div class="panel-head"><h2>People</h2>
+        <div class="panel-head"><h2 id="peopleTitle">People</h2>
           <div class="tools">
             <input id="userSearch" placeholder="Search name, email or school">
             <select id="statusFilter"><option value="">All statuses</option><option value="Online">Online</option><option value="Offline">Offline</option></select>
             <button class="btn" id="exportUsers">Export CSV</button>
           </div>
         </div>
-        <div class="wrap"><table><thead><tr><th>User</th><th>School</th><th>Parent consent</th><th>Status</th><th>Last seen</th><th>Class</th><th>Lessons</th><th>Steps done</th><th>Joined</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+        <div class="wrap"><table><thead><tr><th>User</th><th>School</th><th>Role / consent</th><th>Status</th><th>Last seen</th><th>Class</th><th>Lessons</th><th>Steps done</th><th>Joined</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
       </div>
     </section>
 
     <section data-section="schools" hidden>
-      <div class="panel" id="super" hidden>
+      <div class="panel">
         <div class="panel-head"><h2>Manage schools</h2></div>
         <form id="newSchool"><input id="schoolName" placeholder="New school name" required><button class="btn primary">Create school</button></form>
-        <form id="newTeacher"><input id="teacherEmail" type="email" placeholder="Teacher's email" required><input id="teacherCode" placeholder="School code" required><button class="btn primary">Make teacher</button></form>
+        <form id="newTeacher"><input id="teacherEmail" type="email" placeholder="School admin's email" required><select id="teacherCode" required></select><button class="btn primary">Assign school admin</button></form>
+        <div class="wrap"><table><thead><tr><th>School</th><th>Join code</th><th>Students</th><th></th></tr></thead><tbody id="schoolRows"></tbody></table></div>
       </div>
+    </section>
+
+    <section data-section="staff" hidden>
       <div class="panel">
-        <div class="panel-head"><h2>Schools</h2></div>
-        <div class="wrap"><table><thead><tr><th>School</th><th>Join code</th><th>Students</th></tr></thead><tbody id="schoolRows"></tbody></table></div>
+        <div class="panel-head"><h2>School admins</h2></div>
+        <form id="newStaff"><input id="staffEmail" type="email" placeholder="Colleague's email" required><button class="btn primary">Add school admin</button></form>
+        <div class="wrap"><table><thead><tr><th>Name</th><th>School</th><th></th></tr></thead><tbody id="staffRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <section data-section="settings" hidden>
+      <div class="panel">
+        <div class="panel-head"><h2>School join code</h2></div>
+        <div class="wrap"><table><thead><tr><th>School</th><th>Join code</th><th>Students</th><th></th></tr></thead><tbody id="settingRows"></tbody></table></div>
       </div>
     </section>
 
@@ -148,7 +156,17 @@
   var $ = function (id) { return document.getElementById(id); };
   var fmt = function (t) { return t ? new Date(t).toLocaleString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" }) : "-"; };
   var day = function (t) { return new Date(t).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }); };
-  var users = [], entries = [], isBoss = false, opened = new Set();
+  var users = [], entries = [], schools = [], staff = [], opened = new Set();
+  var portal = location.pathname === "/school" ? "school" : "super", isBoss = portal === "super";
+  document.body.className = portal;
+  var VIEWS = isBoss
+    ? [["overview", "Overview"], ["schools", "Schools"], ["staff", "School admins"], ["users", "Users"], ["activity", "Activity"]]
+    : [["overview", "Overview"], ["users", "Students"], ["staff", "Staff"], ["settings", "Join code"], ["activity", "Activity"]];
+  VIEWS.forEach(function (v, i) { var b = document.createElement("button"); b.dataset.view = v[0]; b.textContent = v[1]; if (!i) b.className = "active"; $("nav").append(b); });
+  $("roleName").textContent = isBoss ? "Super Admin" : "School Admin";
+  document.title = (isBoss ? "Super Admin" : "School Admin") + " | StudyGuide";
+  $("peopleTitle").textContent = isBoss ? "Users outside school classes" : "Students";
+  if (!isBoss) $("newSchool").closest("section").remove(); else $("newStaff").remove();
   var cfg = await (await fetch("/admin-config")).json();
   var sb = window.supabase.createClient(cfg.url, cfg.anonKey);
 
@@ -182,8 +200,8 @@
 
   // ---------- people ----------
   function consentCell(u) {
-    if (u.role === "teacher") return badge("Teacher", "blue");
-    if (u.role !== "student") return badge("Not needed");
+    if (u.role === "teacher") return badge("School admin", "blue");
+    if (u.role !== "student") return badge("Individual");
     var box = el("div", "who");
     function ask() {
       var parent = window.prompt("Parent or guardian's full name for " + (u.full_name || u.email) + ":", u.consent || "");
@@ -196,7 +214,7 @@
   function userActions(u) {
     var box = el("div", "actions");
     box.append(button("Lessons", "", function () { showLessons(u); }));
-    if (isBoss) box.append(button("Delete", "danger", function () {
+    box.append(button("Delete", "danger", function () {
       var typed = window.prompt("This permanently deletes " + u.email + " and all their data. Type the email to confirm:");
       if (typed && typed.trim().toLowerCase() === u.email.toLowerCase()) run("admin_delete_user", { p_user: u.user_id });
     }));
@@ -272,42 +290,78 @@
       return (!action || a.action === action) && [a.full_name, a.email, a.action, a.detail].join(" ").toLowerCase().includes(q);
     }).map(function (a) {
       var tr = row([fmt(a.at), person(a.full_name, a.email), badge(a.action, actionColor(a.action)), detailCell(a.detail),
-        isBoss ? button("Delete", "danger", function () { if (window.confirm("Delete this entry?")) run("admin_delete_entry", { p_id: a.id }); }) : ""]);
+        button("Delete", "danger", function () { if (window.confirm("Delete this entry?")) run("admin_delete_entry", { p_id: a.id }); })]);
       tr.cells[3].className = "detail";
       return tr;
     }), "No activity to show.");
   }
 
+  // ---------- schools and staff ----------
+  function codeButton(x) {
+    return button("New code", "", function () {
+      if (window.confirm("Replace the join code for " + x.name + "? The old code will stop working.")) run("new_join_code", { p_code: x.code });
+    });
+  }
+  function drawSchools() {
+    var rows = function () {
+      return schools.map(function (x) {
+        var box = el("div", "actions"); box.append(codeButton(x));
+        if (isBoss) box.append(button("Delete", "danger", function () { if (window.confirm("Delete " + x.name + "?")) run("delete_school", { p_code: x.code }); }));
+        return row([x.name, el("code", "", x.code), x.students, box]);
+      });
+    };
+    var body = $(isBoss ? "schoolRows" : "settingRows");
+    fill(body, rows(), "No schools yet.");
+    if (isBoss) {
+      var chosen = $("teacherCode").value;
+      $("teacherCode").replaceChildren(new Option("Choose a school", ""));
+      schools.forEach(function (x) { $("teacherCode").append(new Option(x.name + " (" + x.code + ")", x.code)); });
+      $("teacherCode").value = chosen;
+    }
+    fill($("staffRows"), staff.map(function (t) {
+      return row([person(t.full_name, t.email), t.school, button("Remove", "danger", function () {
+        if (window.confirm("Remove " + t.email + " as school admin?")) run("remove_school_admin", { p_user: t.user_id });
+      })]);
+    }), "No school admins yet.");
+  }
+
   // ---------- load ----------
+  function stop(message) {
+    users = []; entries = []; schools = []; staff = [];
+    $("cards").replaceChildren(); $("recent").replaceChildren(); $("rows").replaceChildren(); $("log").replaceChildren();
+    $("msg").textContent = message;
+  }
   async function load() {
     var s = await sb.auth.getSession();
-    if (!s.data.session) { $("msg").textContent = "Sign in on the dashboard first, then reopen this page."; return; }
-    var res = await sb.rpc("admin_users");
-    if (res.error) {
-      users = []; entries = []; drawUsers(); drawActivity(); $("cards").replaceChildren(); $("recent").replaceChildren(); $("schoolRows").replaceChildren();
-      $("msg").textContent = res.error.code === "42501" ? "Not allowed. Sign in as an admin or teacher." : "Error: " + res.error.message;
-      return;
-    }
-    var boss = await sb.rpc("is_super"), schools = await sb.rpc("school_list"), act = await sb.rpc("admin_activity");
-    isBoss = boss.data === true; users = res.data; entries = act.data || [];
-    $("super").hidden = !isBoss;
-    $("roleName").textContent = isBoss ? "Admin Console" : "Teacher Portal";
+    if (!s.data.session) return stop("Sign in on the dashboard first, then reopen this page.");
+    var boss = (await sb.rpc("is_super")).data === true, mine = (await sb.rpc("my_teaching_school")).data;
+    if (isBoss && !boss) { if (mine) return location.replace("/school"); return stop("Not allowed. This portal is for the super admin."); }
+    if (!isBoss && !mine) { if (boss) return location.replace("/admin"); return stop("Not allowed. This portal is for school admins."); }
+
+    var results = await Promise.all([sb.rpc("admin_users"), sb.rpc("school_list"), sb.rpc("school_staff"), sb.rpc("admin_activity")]);
+    var failed = results.filter(function (r) { return r.error; })[0];
+    if (failed) return stop("Error: " + failed.error.message);
+
+    users = results[0].data.filter(function (u) { return isBoss ? u.role !== "student" : u.role === "student"; });
+    var emails = new Set(users.map(function (u) { return u.email; }));
+    entries = results[3].data.filter(function (a) { return emails.has(a.email); });
+    schools = results[1].data; staff = results[2].data;
 
     var now = Date.now();
+    var online = users.filter(isOnline).length;
     var today = users.filter(function (u) { return u.last_seen && day(u.last_seen) === day(now); }).length;
-    var week = users.filter(function (u) { return u.last_seen && now - Date.parse(u.last_seen) < 7 * 86400000; }).length;
-    $("cards").replaceChildren.apply($("cards"), [["Online now", users.filter(isOnline).length], ["Active today", today], ["Active in 7 days", week], [isBoss ? "Total users" : "Total students", users.length]].map(function (c) {
-      var d = el("div", "stat", c[0]); d.prepend(el("b", "", c[1])); return d;
-    }));
+    var cards = isBoss
+      ? [["Schools", schools.length], ["School students", schools.reduce(function (n, x) { return n + x.students; }, 0)], ["School admins", staff.length], ["Other users", users.filter(function (u) { return u.role !== "teacher"; }).length], ["Online now", online]]
+      : [["Students", users.length], ["Online now", online], ["Active today", today], ["Awaiting consent", users.filter(function (u) { return !u.consent; }).length]];
+    $("cards").replaceChildren.apply($("cards"), cards.map(function (c) { var d = el("div", "stat", c[0]); d.prepend(el("b", "", c[1])); return d; }));
     fill($("recent"), entries.slice(0, 6).map(function (a) { return row([fmt(a.at), a.full_name || a.email, badge(a.action, actionColor(a.action))]); }), "No activity yet.");
-    fill($("schoolRows"), (schools.data || []).map(function (x) { return row([x.name, el("code", "", x.code), x.students]); }), "No schools yet.");
 
     var chosen = $("actionFilter").value;
     $("actionFilter").replaceChildren(new Option("All actions", ""));
     Array.from(new Set(entries.map(function (a) { return a.action; }))).sort().forEach(function (a) { $("actionFilter").append(new Option(a, a)); });
     $("actionFilter").value = chosen;
-    drawUsers(); drawActivity();
-    $("msg").textContent = act.error ? "Activity error: " + act.error.message : "Updated " + fmt(Date.now());
+    drawUsers(); drawActivity(); drawSchools();
+    $("msg").textContent = (isBoss ? "" : schools.map(function (x) { return x.name; }).join(", ") + " \u00b7 ") + "Updated " + fmt(Date.now());
   }
 
   $("nav").addEventListener("click", function (e) {
@@ -324,14 +378,16 @@
   $("exportUsers").addEventListener("click", exportUsers);
   $("refresh").addEventListener("click", load);
   $("closeLessons").addEventListener("click", function () { $("lessons").close(); });
-  $("newSchool").addEventListener("submit", async function (e) {
-    e.preventDefault();
-    if (await run("create_school", { p_name: $("schoolName").value })) e.target.reset();
-  });
-  $("newTeacher").addEventListener("submit", async function (e) {
-    e.preventDefault();
-    if (await run("set_teacher", { p_email: $("teacherEmail").value, p_code: $("teacherCode").value })) e.target.reset();
-  });
+  function onSubmit(id, name, args) {
+    var form = $(id);
+    if (form) form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      if (await run(name, args())) form.reset();
+    });
+  }
+  onSubmit("newSchool", "create_school", function () { return { p_name: $("schoolName").value }; });
+  onSubmit("newTeacher", "set_teacher", function () { return { p_email: $("teacherEmail").value, p_code: $("teacherCode").value }; });
+  onSubmit("newStaff", "add_school_admin", function () { return { p_email: $("staffEmail").value }; });
 
   await load();
   setInterval(load, 60000);

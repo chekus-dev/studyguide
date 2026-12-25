@@ -207,6 +207,8 @@
     var r = await sb.rpc("has_access");
     if (r.error) { console.warn("Access check failed:", r.error.message); return; }
     if (r.data === true) { if (lock) { lock.remove(); lock = null; } return; }
+    var saved = (session.user.user_metadata || {}).school_code;
+    if (saved) { var joined = await sb.rpc("join_school", { p_code: saved }); if (!joined.error) { location.reload(); return; } }
     if (lock) return;
     closeModal();
     lock = el("div");
@@ -322,7 +324,7 @@
     var title = el("h3"); var sub = el("p", "account-sub");
     var msg = el("p", "account-msg"); msg.setAttribute("role", "status");
     card.append(close, title, sub);
-    if (!session) card.append(el("p", "account-fine", "New here? Contact " + CONTACT + " for access. School students: create an account, then enter your school code."));
+    if (!session) card.append(el("p", "account-fine", "New here? Email " + CONTACT + " first. Sign-up works only after your email is approved. School students: create an account with your school code."));
     if (!session) { close.style.display = "none"; modal.style.background = "#0b0b0d"; }
 
     var form = el("form", "account-form"); form.noValidate = true;
@@ -337,6 +339,8 @@
     form.append(email.wrap, pass.wrap, submit);
     var fullName = field("Full name", "text", "full_name", "name");
     if (mode === "signup") form.prepend(fullName.wrap);
+    var schoolField = field("School code (students only)", "text", "school_code", "off"); schoolField.input.required = false;
+    if (mode === "signup") form.insertBefore(schoolField.wrap, submit);
 
     var google = el("button", "btn btn-outline account-google"); google.type = "button";
     google.append(el("span", "account-g", "G"), document.createTextNode("Continue with Google"));
@@ -392,7 +396,7 @@
           var u = await sb.auth.updateUser({ password: pw }); if (u.error) throw u.error;
           say("Password updated."); setTimeout(closeModal, 1200);
         } else if (mode === "signup") {
-          var s = await sb.auth.signUp({ email: addr, password: pw, options: { emailRedirectTo: location.origin + "/dashboard", data: { full_name: fullName.input.value.trim().slice(0, 80) } } });
+          var s = await sb.auth.signUp({ email: addr, password: pw, options: { emailRedirectTo: location.origin + "/dashboard", data: { full_name: fullName.input.value.trim().slice(0, 80), school_code: schoolField.input.value.trim().toUpperCase() } } });
           if (s.error) throw s.error;
           if (s.data && s.data.session) { closeModal(); } else { say("Almost done. Open the email we sent you and confirm your address, then sign in."); }
         } else {
@@ -408,6 +412,7 @@
   async function start() {
     renderBox();
     try { if (sessionStorage.getItem("sg-synced-toast")) { sessionStorage.removeItem("sg-synced-toast"); if (typeof showToast === "function") showToast("Your saved progress was loaded.", "success"); } } catch (e) {}
+    var refused = new URLSearchParams(location.hash.slice(1)).get("error_description") || new URLSearchParams(location.search).get("error_description");
     var oauthReturn = /[#?&](access_token|code|error_description)=/.test(location.hash + location.search);
     if (!hasStoredSession() && !oauthReturn) { openModal("signin"); return; }   // guests: do not load the library at all
     try { await loadLib(); } catch (e) { openModal("signin"); return; }
@@ -415,6 +420,7 @@
     session = got.data && got.data.session;
     renderBox();
     if (!session) openModal("signin");
+    if (!session && refused) { var note = $(".account-msg"); note.textContent = refused; note.className = "account-msg is-error"; }
     if (session) { try { await pull(); } catch (e) { setStatus("Could not sync"); } finally { ready = true; } }
   }
   start();

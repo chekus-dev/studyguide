@@ -146,7 +146,7 @@
     <section data-section="access" hidden>
       <div class="panel">
         <div class="panel-head"><h2>Approved visitors</h2></div>
-        <form id="newAccess"><input id="accessEmail" type="email" placeholder="Visitor's email" required><button class="btn primary">Give access</button></form>
+        <form id="newAccess"><textarea id="accessEmail" rows="4" style="flex:1;min-width:260px;font:inherit;padding:8px" placeholder="Paste one email or many" required></textarea><button class="btn primary">Give access</button></form>
         <div class="wrap"><table><thead><tr><th>Email</th><th>Added</th><th></th></tr></thead><tbody id="accessRows"></tbody></table></div>
       </div>
     </section>
@@ -177,6 +177,23 @@
       <div class="panel">
         <div class="panel-head"><h2>School join code</h2></div>
         <div class="wrap"><table><thead><tr><th>School</th><th>Join code</th><th>Students</th><th>Paid until</th><th></th></tr></thead><tbody id="settingRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <section data-section="assignments" hidden>
+      <div class="panel">
+        <div class="panel-head"><h2>Assignments</h2></div>
+        <form id="newAssignment"><select id="aClass"><option value="">All classes</option><option>JSS1</option><option>JSS2</option><option>JSS3</option><option>SSS1</option><option>SSS2</option><option>SSS3</option></select><input id="aSubject" placeholder="Subject" maxlength="60"><input id="aTopic" placeholder="Topic, e.g. Fractions" required minlength="3" maxlength="120"><label>Due <input id="aDue" type="date"></label><button class="btn primary">Set assignment</button></form>
+        <div class="wrap"><table><thead><tr><th>Class</th><th>Subject</th><th>Topic</th><th>Due</th><th>Finished</th><th>In progress</th><th></th></tr></thead><tbody id="assignmentRows"></tbody></table></div>
+        <div class="panel-head" id="progressHead" hidden><h2 id="progressTitle"></h2></div>
+        <div class="wrap" id="progressWrap" hidden><table><thead><tr><th>Student</th><th>Progress</th></tr></thead><tbody id="progressRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <section data-section="weak" hidden>
+      <div class="panel">
+        <div class="panel-head"><h2>Topics students are failing</h2></div>
+        <div class="wrap"><table><thead><tr><th>Topic</th><th>Students who failed</th><th>Failed tries</th><th>Passed tries</th></tr></thead><tbody id="weakRows"></tbody></table></div>
       </div>
     </section>
 
@@ -212,12 +229,12 @@
   document.body.className = portal;
   var VIEWS = isBoss
     ? [["overview", "Overview"], ["schools", "Schools"], ["staff", "School admins"], ["users", "Users"], ["access", "Access"], ["activity", "Activity"]]
-    : [["overview", "Overview"], ["users", "Students"], ["staff", "Staff"], ["profile", "My profile"], ["settings", "Join code"], ["activity", "Activity"]];
+    : [["overview", "Overview"], ["users", "Students"], ["assignments", "Assignments"], ["weak", "Weak topics"], ["staff", "Staff"], ["profile", "My profile"], ["settings", "Join code"], ["activity", "Activity"]];
   VIEWS.forEach(function (v, i) { var b = document.createElement("button"); b.dataset.view = v[0]; b.textContent = v[1]; if (!i) b.className = "active"; $("nav").append(b); });
   $("roleName").textContent = isBoss ? "Super Admin" : "School Admin";
   document.title = (isBoss ? "Super Admin" : "School Admin") + " | StudyGuide";
   $("peopleTitle").textContent = isBoss ? "Users outside school classes" : "Students";
-  if (!isBoss) { $("newSchool").closest("section").remove(); $("newAccess").closest("section").remove(); } else $("newStaff").remove();
+  if (!isBoss) { $("newSchool").closest("section").remove(); $("newAccess").closest("section").remove(); } else { $("newStaff").remove(); $("newAssignment").closest("section").remove(); $("weakRows").closest("section").remove(); }
   if (isBoss) $("mineWrap").remove();
   var myClasses = [], profileFilled = false;
   ["JSS1", "JSS2", "JSS3", "SSS1", "SSS2", "SSS3"].forEach(function (c) {
@@ -310,6 +327,29 @@
         done ? badge("Completed", "green") : badge("In progress", "amber"), fmt(l.updated)]);
     }), "No lessons yet.");
     $("lessons").showModal();
+  }
+
+  // ---------- assignments and weak topics ----------
+  async function showProgress(a) {
+    var r = await sb.rpc("assignment_students", { p_id: a.id });
+    if (r.error) { window.alert(r.error.message); return; }
+    $("progressTitle").textContent = "Progress: " + a.topic;
+    fill($("progressRows"), r.data.map(function (x) {
+      return row([person(x.full_name, x.email), !x.total ? badge("Not started") : x.done >= x.total ? badge("Finished", "green") : badge(x.done + " of " + x.total, "amber")]);
+    }), "No students with parental consent yet.");
+    $("progressHead").hidden = false; $("progressWrap").hidden = false;
+  }
+  async function drawClasswork() {
+    var r = await Promise.all([sb.rpc("school_assignments"), sb.rpc("weak_topics")]);
+    fill($("assignmentRows"), (r[0].data || []).map(function (a) {
+      var box = el("div", "actions");
+      box.append(button("Students", "", function () { showProgress(a); }), button("Delete", "danger", function () {
+        if (window.confirm("Delete this assignment?")) { $("progressHead").hidden = true; $("progressWrap").hidden = true; run("delete_assignment", { p_id: a.id }); }
+      }));
+      return row([a.class || "All", a.subject || "-", a.topic, a.due || "-", a.finished + " of " + a.students, a.started, box]);
+    }), r[0].error ? r[0].error.message : "No assignments yet.");
+    fill($("weakRows"), (r[1].data || []).map(function (w) { return row([w.topic || "-", w.students_failed, w.failed, w.passed]); }),
+      r[1].error ? r[1].error.message : "No failed drills or reviews yet.");
   }
 
   // ---------- report card ----------
@@ -500,7 +540,7 @@
       fillProfile(staff.filter(function (t) { return t.email === myEmail; })[0]);
     }
     drawUsers(); drawActivity(); drawSchools();
-    if (isBoss) await drawAccess();
+    if (isBoss) await drawAccess(); else await drawClasswork();
     $("msg").textContent = (isBoss ? "" : schools.map(function (x) { return x.name; }).join(", ") + " \u00b7 ") + "Updated " + fmt(Date.now());
   }
 
@@ -525,12 +565,22 @@
       if (await run(name, args())) form.reset();
     });
   }
-  onSubmit("newAccess", "allow_email", function () { return { p_email: $("accessEmail").value }; });
+  if (isBoss) $("newAccess").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var emails = Array.from(new Set(($("accessEmail").value.match(/[^\s,;<>"']+@[^\s,;<>"']+\.[^\s,;<>"']+/g) || []).map(function (x) { return x.toLowerCase(); })));
+    if (!emails.length) { window.alert("No email address found."); return; }
+    var bad = [];
+    for (var i = 0; i < emails.length; i++) { var r = await sb.rpc("allow_email", { p_email: emails[i] }); if (r.error) bad.push(emails[i] + ": " + r.error.message); }
+    if (!bad.length) e.target.reset();
+    window.alert((emails.length - bad.length) + " approved." + (bad.length ? "\nFailed:\n" + bad.join("\n") : ""));
+    await load();
+  });
   onSubmit("newPlan", "set_school_plan", function () { return { p_code: $("planCode").value, p_until: $("planUntil").value || null, p_max: $("planMax").value === "" ? null : Number($("planMax").value) }; });
   if (isBoss) $("planCode").addEventListener("change", function () {
     var plan = plans[$("planCode").value] || {};
     $("planUntil").value = plan.paid_until || ""; $("planMax").value = plan.max_students != null ? plan.max_students : "";
   });
+  onSubmit("newAssignment", "create_assignment", function () { return { p_class: $("aClass").value, p_subject: $("aSubject").value, p_topic: $("aTopic").value, p_due: $("aDue").value || null }; });
   onSubmit("newSchool", "create_school", function () { return { p_name: $("schoolName").value }; });
   onSubmit("newTeacher", "set_teacher", function () { return { p_email: $("teacherEmail").value, p_code: $("teacherCode").value }; });
   onSubmit("newStaff", "add_school_admin", function () { return { p_email: $("staffEmail").value }; });

@@ -1342,6 +1342,7 @@ app.get('/video-search', async (req, res) => {
 app.get('/admin-config', (req, res) => {
   res.json({ url: process.env.SUPABASE_URL, anonKey: process.env.SUPABASE_ANON_KEY });
 });
+app.get('/for-schools', (req, res) => res.sendFile(require('path').join(__dirname, 'public', 'for-schools.html')));
 app.get(['/admin', '/school'], (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
 
 // Catch-all: Any unknown URL loads the Dashboard

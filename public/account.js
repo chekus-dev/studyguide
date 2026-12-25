@@ -240,6 +240,28 @@
     document.body.append(lock);
   }
 
+  // ---------- assignments from the school ----------
+  async function showAssignments() {
+    var r = await sb.rpc("my_assignments");
+    if (r.error) { window.alert(r.error.message); return; }
+    var back = el("div");
+    back.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px";
+    var card = el("div");
+    card.style.cssText = "background:#19191d;color:#eee;border-radius:14px;padding:20px;width:100%;max-width:460px;max-height:85vh;overflow:auto";
+    card.append(el("h3", "", "My assignments"));
+    r.data.forEach(function (x) {
+      var item = el("div"); item.style.cssText = "border-top:1px solid #333;padding:12px 0";
+      var state = !x.total ? "Not started" : x.done >= x.total ? "Finished" : x.done + " of " + x.total + " steps";
+      item.append(el("strong", "", (x.subject ? x.subject + ": " : "") + x.topic),
+        el("div", "", state + (x.due ? " | Due " + x.due : "")));
+      card.append(item);
+    });
+    card.append(el("p", "", r.data.length ? "To do one, create a lesson in My Lessons and type the topic exactly as shown." : "No assignments yet."));
+    var close = el("button", "btn btn-primary", "Close"); close.type = "button";
+    close.addEventListener("click", function () { back.remove(); });
+    card.append(close); back.append(card); document.body.append(back);
+  }
+
   // ---------- library ----------
   function loadLib() {
     if (sb) return Promise.resolve(sb);
@@ -291,7 +313,8 @@
       var r = await sb.rpc("join_school", { p_code: code });
       window.alert(r.error ? r.error.message : "You have joined " + r.data + ".");
     });
-    menu.append(join, out); box.append(avatar, menu);
+    var tasks = el("button", "account-signout", "My assignments"); tasks.type = "button"; tasks.addEventListener("click", showAssignments);
+    menu.append(tasks, join, out); box.append(avatar, menu);
   }
 
   async function signOut() {

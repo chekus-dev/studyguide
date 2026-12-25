@@ -65,6 +65,23 @@
   fieldset label{display:flex!important;align-items:center;gap:6px!important;font-weight:400!important}
   fieldset input,.tools label input{min-width:0}
   .tools label{display:flex;align-items:center;gap:6px}
+  #report{position:fixed;inset:0;z-index:50;overflow:auto;background:#fff;color:#111;padding:32px}
+  #report[hidden]{display:none}
+  #report .sheet{max-width:760px;margin:0 auto;display:grid;gap:16px}
+  #report h2,#report h3,#report p{margin:0}
+  #report *{box-sizing:border-box;min-width:0}
+  #report table{width:100%;border-collapse:collapse}
+  #report th,#report td{border:1px solid #bbb;padding:6px 8px;text-align:left;font-size:13px;white-space:normal;overflow-wrap:anywhere;text-transform:none;letter-spacing:0}
+  #report textarea{width:100%;min-height:70px;border:1px solid #bbb;padding:8px;font:inherit;color:#111;background:#fff}
+  #report .bar{display:flex;gap:8px;justify-content:flex-end}
+  @media print{
+    body{background:#fff}
+    body > :not(#report){display:none!important}
+    #report{position:static;overflow:visible;padding:0 2px}
+    #report .bar{display:none}
+    #report textarea::placeholder{color:transparent}
+    @page{margin:14mm}
+  }
   dialog{border:0;border-radius:14px;padding:0;width:min(900px,94vw);box-shadow:0 24px 60px rgba(0,0,0,.3)}
   dialog::backdrop{background:rgba(17,24,39,.55)}
   @media (max-width:760px){
@@ -119,7 +136,8 @@
         <div class="panel-head"><h2>Manage schools</h2></div>
         <form id="newSchool"><input id="schoolName" placeholder="New school name" required><button class="btn primary">Create school</button></form>
         <form id="newTeacher"><input id="teacherEmail" type="email" placeholder="School admin's email" required><select id="teacherCode" required></select><button class="btn primary">Assign school admin</button></form>
-        <div class="wrap"><table><thead><tr><th>School</th><th>Join code</th><th>Students</th><th></th></tr></thead><tbody id="schoolRows"></tbody></table></div>
+        <form id="newPlan"><select id="planCode" required></select><label>Paid until <input id="planUntil" type="date"></label><input id="planMax" type="number" min="0" placeholder="Student limit"><button class="btn primary">Save subscription</button></form>
+        <div class="wrap"><table><thead><tr><th>School</th><th>Join code</th><th>Students</th><th>Paid until</th><th></th></tr></thead><tbody id="schoolRows"></tbody></table></div>
       </div>
     </section>
 
@@ -156,7 +174,7 @@
     <section data-section="settings" hidden>
       <div class="panel">
         <div class="panel-head"><h2>School join code</h2></div>
-        <div class="wrap"><table><thead><tr><th>School</th><th>Join code</th><th>Students</th><th></th></tr></thead><tbody id="settingRows"></tbody></table></div>
+        <div class="wrap"><table><thead><tr><th>School</th><th>Join code</th><th>Students</th><th>Paid until</th><th></th></tr></thead><tbody id="settingRows"></tbody></table></div>
       </div>
     </section>
 
@@ -174,6 +192,8 @@
   </main>
 </div>
 
+<div id="report" hidden><div class="sheet" id="reportSheet"></div></div>
+
 <dialog id="lessons">
   <div class="panel-head"><h2 id="lessonsTitle"></h2><button class="btn small" id="closeLessons">Close</button></div>
   <div class="wrap"><table><thead><tr><th>Subject</th><th>Topic</th><th>Class</th><th>Steps passed</th><th>Status</th><th>Last worked on</th></tr></thead><tbody id="lessonRows"></tbody></table></div>
@@ -185,7 +205,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var fmt = function (t) { return t ? new Date(t).toLocaleString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" }) : "-"; };
   var day = function (t) { return new Date(t).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }); };
-  var users = [], entries = [], schools = [], staff = [], opened = new Set();
+  var users = [], entries = [], schools = [], staff = [], plans = {}, opened = new Set();
   var portal = location.pathname === "/school" ? "school" : "super", isBoss = portal === "super";
   document.body.className = portal;
   var VIEWS = isBoss
@@ -249,6 +269,7 @@
   function userActions(u) {
     var box = el("div", "actions");
     box.append(button("Lessons", "", function () { showLessons(u); }));
+    if (!isBoss) box.append(button("Report", "primary", function () { showReport(u); }));
     box.append(button("Delete", "danger", function () {
       var typed = window.prompt("This permanently deletes " + u.email + " and all their data. Type the email to confirm:");
       if (typed && typed.trim().toLowerCase() === u.email.toLowerCase()) run("admin_delete_user", { p_user: u.user_id });
@@ -287,6 +308,53 @@
         done ? badge("Completed", "green") : badge("In progress", "amber"), fmt(l.updated)]);
     }), "No lessons yet.");
     $("lessons").showModal();
+  }
+
+  // ---------- report card ----------
+  async function showReport(u) {
+    var done = await Promise.all([sb.rpc("student_lessons", { p_user: u.user_id }), sb.rpc("student_results", { p_user: u.user_id })]);
+    var failed = done.filter(function (r) { return r.error; })[0];
+    if (failed) { window.alert(failed.error.code === "42501" ? "Parent consent is needed before a report can be made." : failed.error.message); return; }
+    var lessons = done[0].data, results = done[1].data;
+    var count = function (action) { return results.filter(function (r) { return r.action === action; }).length; };
+    var exams = results.map(function (r) { return r.action === "Finished exam practice" && String(r.detail).split("\n")[0].match(/(\d+)\/(\d+)\s*$/); })
+      .filter(function (m) { return m && Number(m[2]) > 0; });
+    var average = exams.length ? Math.round(exams.reduce(function (n, m) { return n + m[1] / m[2]; }, 0) / exams.length * 100) + "%" : "-";
+    function table(heads, rows, emptyText) {
+      var t = el("table"), head = el("tr");
+      heads.forEach(function (h) { head.append(el("th", "", h)); });
+      t.append(head);
+      rows.forEach(function (r) { t.append(row(r)); });
+      if (!rows.length) { var tr = el("tr"), td = el("td", "", emptyText); td.colSpan = heads.length; tr.append(td); t.append(tr); }
+      return t;
+    }
+    var bar = el("div", "bar");
+    bar.append(button("Print or save as PDF", "primary", function () { window.print(); }), button("Close", "", function () { $("report").hidden = true; }));
+    var comment = el("textarea"); comment.placeholder = "Type your comment before printing";
+    $("reportSheet").replaceChildren(
+      bar,
+      el("h2", "", (schools[0] && schools[0].name) || "School"),
+      el("h3", "", "Student progress report"),
+      el("p", "", "Name: " + (u.full_name || u.email) + " | Class: " + (u.class || "-")),
+      el("p", "", "Date: " + new Date().toLocaleDateString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "long" })),
+      table(["Lessons", "Steps passed", "Reviews passed / failed", "Drills passed / failed", "Exam practice average"],
+        [[lessons.length, lessons.reduce(function (n, l) { return n + l.steps_done; }, 0), count("Passed review") + " / " + count("Failed review"),
+          count("Passed drill") + " / " + count("Failed drill"), average + " (" + exams.length + " taken)"]], ""),
+      el("h3", "", "Lessons"),
+      table(["Subject", "Topic", "Steps passed"], lessons.map(function (l) {
+        return [(l.subject || "-").replace(/_/g, " "), l.topic || "-", l.steps_done + " of " + l.steps_total];
+      }), "No lessons yet."),
+      el("h3", "", "Latest results"),
+      table(["Date", "Result", "Details"], results.slice(0, 10).map(function (r) {
+        var lines = String(r.detail || "").split("\n");
+        var score = lines.filter(function (t) { return t.indexOf("Score:") === 0; })[0];
+        return [fmt(r.at), r.action, lines[0] + (score ? " (" + score + ")" : "")];
+      }), "No results yet."),
+      el("h3", "", "Teacher's comment"), comment,
+      el("p", "", "Teacher's signature: ______________________")
+    );
+    $("report").hidden = false;
+    $("report").scrollTop = 0;
   }
 
   // ---------- activity ----------
@@ -343,7 +411,9 @@
       return schools.map(function (x) {
         var box = el("div", "actions"); box.append(codeButton(x));
         if (isBoss) box.append(button("Delete", "danger", function () { if (window.confirm("Delete " + x.name + "?")) run("delete_school", { p_code: x.code }); }));
-        return row([x.name, el("code", "", x.code), x.students, box]);
+        var plan = plans[x.code] || {};
+        var until = plan.paid_until ? badge(plan.paid_until, plan.paid_until < new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }) ? "red" : "green") : "No end date";
+        return row([x.name, el("code", "", x.code), x.students + (plan.max_students != null ? " of " + plan.max_students : ""), until, box]);
       });
     };
     var body = $(isBoss ? "schoolRows" : "settingRows");
@@ -353,6 +423,10 @@
       $("teacherCode").replaceChildren(new Option("Choose a school", ""));
       schools.forEach(function (x) { $("teacherCode").append(new Option(x.name + " (" + x.code + ")", x.code)); });
       $("teacherCode").value = chosen;
+      var picked = $("planCode").value;
+      $("planCode").replaceChildren(new Option("Choose a school", ""));
+      schools.forEach(function (x) { $("planCode").append(new Option(x.name, x.code)); });
+      $("planCode").value = picked;
     }
     fill($("staffRows"), staff.map(function (t) {
       return row([person(t.full_name, t.email), t.school, t.job_title || "-", (t.classes || []).join(", ") || "-", t.subjects || "-", t.phone || "-", button("Remove", "danger", function () {
@@ -403,6 +477,8 @@
     var emails = new Set(users.map(function (u) { return u.email; }));
     entries = results[3].data.filter(function (a) { return emails.has(a.email); });
     schools = results[1].data; staff = results[2].data;
+    plans = {};
+    ((await sb.rpc("school_plans")).data || []).forEach(function (p) { plans[p.code] = p; });
 
     var now = Date.now();
     var online = users.filter(isOnline).length;
@@ -448,6 +524,11 @@
     });
   }
   onSubmit("newAccess", "allow_email", function () { return { p_email: $("accessEmail").value }; });
+  onSubmit("newPlan", "set_school_plan", function () { return { p_code: $("planCode").value, p_until: $("planUntil").value || null, p_max: $("planMax").value === "" ? null : Number($("planMax").value) }; });
+  if (isBoss) $("planCode").addEventListener("change", function () {
+    var plan = plans[$("planCode").value] || {};
+    $("planUntil").value = plan.paid_until || ""; $("planMax").value = plan.max_students != null ? plan.max_students : "";
+  });
   onSubmit("newSchool", "create_school", function () { return { p_name: $("schoolName").value }; });
   onSubmit("newTeacher", "set_teacher", function () { return { p_email: $("teacherEmail").value, p_code: $("teacherCode").value }; });
   onSubmit("newStaff", "add_school_admin", function () { return { p_email: $("staffEmail").value }; });

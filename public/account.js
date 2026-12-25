@@ -175,16 +175,30 @@
   }
   var realFetch = window.fetch;
   window.fetch = function (input, init) {
-    if (session && typeof input === "string" && /^\/(chat|drill|exam-questions|exam-mark|transcribe|resources|video-search)(\?|$)/.test(input)) {
-      init = Object.assign({}, init);
-      var headers = new Headers(init.headers || {});
-      headers.set("Authorization", "Bearer " + session.access_token);
-      init.headers = headers;
+    var self = this;
+    if (typeof input !== "string" || !/^\/(chat|drill|exam-questions|exam-mark|transcribe|resources|video-search)(\?|$)/.test(input)) {
+      return realFetch.call(self, input, init);
     }
-    var request = realFetch.call(this, input, init);
+    // wait for sign-in to load (and renew an expired one) before asking the AI
+    var request = freshSession().then(function (current) {
+      var options = Object.assign({}, init);
+      if (current) {
+        var headers = new Headers(options.headers || {});
+        headers.set("Authorization", "Bearer " + current.access_token);
+        options.headers = headers;
+      }
+      return realFetch.call(self, input, options);
+    });
     request.then(function (response) { if (session && response.ok) track(input, init, response); }).catch(function () {});
     return request;
   };
+  async function freshSession() {
+    if (!sb && !hasStoredSession()) return session;
+    for (var i = 0; i < 100 && !sb; i++) await new Promise(function (done) { setTimeout(done, 100); });
+    if (!sb) return session;
+    try { var got = await sb.auth.getSession(); return (got.data && got.data.session) || session; }
+    catch (e) { return session; }
+  }
 
   // ---------- drill pass or fail ----------
   var lastDrill = "";

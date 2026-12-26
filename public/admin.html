@@ -254,6 +254,20 @@
       </div>
     </section>
 
+    <section data-section="attendance" hidden>
+      <div class="panel">
+        <div class="panel-head"><h2>Daily register</h2></div>
+        <form id="dayForm"><select id="atClass"><option>JSS1</option><option>JSS2</option><option>JSS3</option><option>SSS1</option><option>SSS2</option><option>SSS3</option><option value="-">No class set</option></select><label>Date <input id="atDay" type="date"></label><button class="btn" id="allPresent" type="button">Mark all present</button></form>
+        <div class="wrap"><table><thead><tr><th>Student</th><th>Attendance</th></tr></thead><tbody id="dayRows"></tbody></table></div>
+        <div class="panel-head"><p id="dayNote" role="status"></p><button class="btn primary" id="saveDay" type="button">Save register</button></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Totals for this class</h2></div>
+        <form id="totalForm"><label>From <input id="atFrom" type="date"></label><label>To <input id="atTo" type="date"></label></form>
+        <div class="wrap"><table><thead><tr><th>Student</th><th>Present</th><th>Absent</th><th>Late</th><th>Attendance</th></tr></thead><tbody id="totalRows"></tbody></table></div>
+      </div>
+    </section>
+
     <section data-section="weak" hidden>
       <div class="panel">
         <div class="panel-head"><h2>Topics students are failing</h2></div>
@@ -293,7 +307,7 @@
   document.body.className = portal;
   var VIEWS = isBoss
     ? [["overview", "Overview"], ["schools", "Schools"], ["staff", "School admins"], ["users", "Users"], ["access", "Access"], ["activity", "Activity"]]
-    : [["overview", "Overview"], ["users", "Students"], ["assignments", "Classwork"], ["scores", "Scores"], ["broadsheet", "Broadsheet"], ["mocks", "Mock exams"], ["weak", "Weak topics"], ["staff", "Staff"], ["profile", "My profile"], ["settings", "Join code"], ["activity", "Activity"]];
+    : [["overview", "Overview"], ["users", "Students"], ["attendance", "Attendance"], ["assignments", "Classwork"], ["scores", "Scores"], ["broadsheet", "Broadsheet"], ["mocks", "Mock exams"], ["weak", "Weak topics"], ["staff", "Staff"], ["profile", "My profile"], ["settings", "Join code"], ["activity", "Activity"]];
   VIEWS.forEach(function (v, i) { var b = document.createElement("button"); b.dataset.view = v[0]; b.textContent = v[1]; if (!i) b.className = "active"; $("nav").append(b); });
   $("roleName").textContent = isBoss ? "Super Admin" : "School Admin";
   document.title = (isBoss ? "Super Admin" : "School Admin") + " | StudyGuide";
@@ -448,7 +462,7 @@
     if (failed) { window.alert(failed.error.code === "42501" ? "Parent consent is needed before a report can be made." : failed.error.message); return; }
     var allResults = done[1].data, allWork = done[2].data;
     pageStyle(false);
-    var paperCache = {};
+    var paperCache = {}, registerCache = {};
     var day = function (when) { return new Date(when).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }); };
 
     // Start from the usual Nigerian term for today; the teacher can change the dates.
@@ -568,7 +582,16 @@
     var tally = function (kind) { var all = work.filter(function (w) { return w.kind === kind; }); return all.filter(finished).length + " of " + all.length; };
 
     var traits = table(["Conduct and attitude", "Rating"], ["Punctuality", "Neatness", "Class participation", "Behaviour"].map(function (t) { return [t, rating()]; }), "", "half");
+    var registerKey = from.value + "|" + to.value;
+    if (!(registerKey in registerCache)) {
+      var reg = await sb.rpc("attendance_totals", { p_from: from.value || null, p_to: to.value || null });
+      if (reg.error) console.warn("Attendance not loaded:", reg.error.message);
+      registerCache[registerKey] = ((reg && reg.data) || []).filter(function (x) { return x.user_id === u.user_id; })[0] || null;
+    }
+    var mark = registerCache[registerKey];
     var summary = table(["Work summary", "Total"], [
+      ["Attendance", mark ? mark.present + " of " + (mark.present + mark.absent) + " days (" + Math.round(mark.present / (mark.present + mark.absent) * 100) + "%)" : "Not recorded"],
+      ["Times late", mark ? mark.late : "-"],
       ["Classwork done", tally("Classwork")], ["Assignments done", tally("Assignment")], ["Missed work (scored 0)", work.filter(function (w) { return w.missed; }).length],
       ["Drills passed / failed", count("Passed drill") + " / " + count("Failed drill")]
     ], "", "half");
@@ -806,6 +829,76 @@
     drawMocks();
   }
 
+  // ---------- attendance ----------
+  var attendanceReady = false, dayLoaded = null, dayUnsaved = false;
+  function lagosToday() { return new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }); }
+  async function drawTotals() {
+    var cls = $("atClass").value;
+    var r = await sb.rpc("attendance_totals", { p_from: $("atFrom").value || null, p_to: $("atTo").value || null });
+    if (cls !== $("atClass").value) return;
+    var by = {}; (r.data || []).forEach(function (x) { by[x.user_id] = x; });
+    fill($("totalRows"), r.error ? [] : classStudents(cls).map(function (u) {
+      var t = by[u.user_id] || { present: 0, absent: 0, late: 0 }, days = t.present + t.absent;
+      return row([person(u.full_name, u.email), t.present, t.absent, t.late, days ? Math.round(t.present / days * 100) + "%" : "-"]);
+    }), r.error ? r.error.message : "No students with consent in this class.");
+  }
+  async function drawDay() {
+    var cls = $("atClass").value, day = $("atDay").value;
+    dayLoaded = null; dayUnsaved = false; $("saveDay").disabled = $("allPresent").disabled = true;
+    if (!day) { $("dayNote").textContent = "Choose a date."; fill($("dayRows"), [], "No date chosen."); return; }
+    var r = await sb.rpc("get_attendance", { p_day: day });
+    if (cls !== $("atClass").value || day !== $("atDay").value) return;
+    if (r.error) { $("dayNote").textContent = r.error.message; fill($("dayRows"), [], "Could not load."); return; }
+    var saved = {}; r.data.forEach(function (x) { saved[x.user_id] = x.status; });
+    var list = classStudents(cls);
+    fill($("dayRows"), list.map(function (u) {
+      var pick = el("select");
+      [["", "Not marked"], ["Present", "Present"], ["Absent", "Absent"], ["Late", "Late"]].forEach(function (o) { pick.append(new Option(o[1], o[0])); });
+      pick.value = saved[u.user_id] || "";
+      pick.addEventListener("change", function () { dayUnsaved = true; });
+      var tr = row([person(u.full_name, u.email), pick]); tr.dataset.user = u.user_id;
+      return tr;
+    }), "No students with consent in this class.");
+    dayLoaded = day; $("saveDay").disabled = $("allPresent").disabled = !list.length;
+    $("dayNote").textContent = Object.keys(saved).length ? "Showing what was saved for " + day + "." : "";
+  }
+  async function saveDay() {
+    if (!dayLoaded) return;
+    var rows = Array.from($("dayRows").querySelectorAll("tr[data-user]")).map(function (tr) { return { user_id: tr.dataset.user, status: tr.querySelector("select").value }; });
+    $("saveDay").disabled = true;
+    var r = await sb.rpc("save_attendance", { p_day: dayLoaded, p_rows: rows });
+    $("saveDay").disabled = false;
+    if (r.error) { window.alert(r.error.message); return; }
+    dayUnsaved = false;
+    $("dayNote").textContent = "Saved " + r.data + " mark(s) for " + dayLoaded + ".";
+    drawTotals();
+  }
+  function setupAttendance() {
+    if (attendanceReady) return;
+    attendanceReady = true;
+    var today = lagosToday(), m = Number(today.slice(5, 7)), y = today.slice(0, 4);
+    $("atDay").value = today; $("atDay").max = today;
+    $("atFrom").value = y + (m >= 9 ? "-09-01" : m <= 4 ? "-01-01" : "-05-01");
+    $("atTo").value = today;
+    if (myClasses[0]) $("atClass").value = myClasses[0];
+    var before = null;
+    ["dayForm", "totalForm"].forEach(function (id) { $(id).addEventListener("submit", function (e) { e.preventDefault(); }); });
+    $("dayForm").addEventListener("focusin", function (e) { before = e.target.value; });
+    $("dayForm").addEventListener("change", function (e) {
+      if (dayUnsaved && !window.confirm("Leave without saving the register?")) { e.target.value = before; return; }
+      before = e.target.value;
+      drawDay(); drawTotals();
+    });
+    $("totalForm").addEventListener("change", drawTotals);
+    $("allPresent").addEventListener("click", function () {
+      $("dayRows").querySelectorAll("select").forEach(function (s) { s.value = "Present"; });
+      dayUnsaved = true;
+    });
+    $("saveDay").addEventListener("click", saveDay);
+    $("nav").addEventListener("click", function (e) { if (e.target.dataset.view === "attendance") { if (!dayUnsaved) drawDay(); drawTotals(); } });
+    window.addEventListener("beforeunload", function (e) { if (dayUnsaved) e.preventDefault(); });
+  }
+
   // ---------- activity ----------
   // Tidies maths symbols and shows <u>underlines</u>. Everything else stays plain text.
   function line(parent, text, cls) {
@@ -958,7 +1051,7 @@
       fillProfile(staff.filter(function (t) { return t.email === myEmail; })[0]);
     }
     drawUsers(); drawActivity(); drawSchools();
-    if (isBoss) await drawAccess(); else { setupScores(); setupMocks(); await drawClasswork(); }
+    if (isBoss) await drawAccess(); else { setupScores(); setupMocks(); setupAttendance(); await drawClasswork(); }
     $("msg").textContent = (isBoss ? "" : schools.map(function (x) { return x.name; }).join(", ") + " \u00b7 ") + "Updated " + fmt(Date.now());
   }
 

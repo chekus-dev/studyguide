@@ -501,6 +501,9 @@
     var allResults = done[1].data, allWork = done[2].data;
     pageStyle(false);
     var paperCache = {}, registerCache = {};
+    var sat = await sb.rpc("student_mocks", { p_user: u.user_id });
+    if (sat.error) console.warn("Mock results not loaded:", sat.error.message);
+    var allMocks = sat.data || [];
     var day = function (when) { return new Date(when).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }); };
 
     // Start from the usual Nigerian term for today; the teacher can change the dates.
@@ -649,6 +652,15 @@
       halves];
     if (paper) practice = table(["Subject", "Classwork /20", "Assignment /20", "Drills /20", "Exam practice /40", "Total /100"], subjectRows.map(function (cells) { return cells.slice(0, 6); }), "", "scores");
     if (paper && subjectRows.length) parts.splice(parts.indexOf(halves), 0, el("h4", "", "StudyGuide practice (not part of the overall average)"), practice);
+    var mockList = allMocks.filter(function (m) { return inTerm(m.finished_at); });
+    if (mockList.length) {
+      var mockTable = table(["Mock exam", "Score", "Percent", "Teacher's note"], mockList.map(function (m) {
+        var note = noteBox(m.mock_id, u.user_id, m.note, function (text) { m.note = text; });
+        note.className = "line";
+        return [m.exam + " " + m.subject + ": " + m.title, m.score + " / " + m.total, Math.round(m.score / m.total * 100) + "%", note];
+      }), "");
+      parts.splice(parts.indexOf(halves), 0, el("h4", "", "Mock exams"), mockTable);
+    }
     if (notes.length) parts.push(el("h4", "", "Notes on marked work"), table(["Topic", "Mark", "Teacher's note"], notes, ""));
     var mine = staff.filter(function (t) { return (t.classes || []).indexOf(u.class) !== -1 && t.job_title === "Class teacher"; })[0];
     parts.push(remark("Class teacher's remark", mine && mine.full_name), remark("Principal's remark", ""),
@@ -801,7 +813,7 @@
   }
 
   // ---------- mock exams ----------
-  var mocksReady = false;
+  var mocksReady = false, openMock = null;
   function parseQuestions(text) {
     var list = [], bad = [], q = null;
     String(text).split(/\r?\n/).forEach(function (raw) {
@@ -821,17 +833,33 @@
     });
     return { list: list, problems: bad };
   }
+  // A note saves when the teacher presses Enter or clicks away.
+  function noteBox(mockId, userId, value, saved) {
+    var i = el("input"); i.value = value || ""; i.maxLength = 120; i.placeholder = "Type a note";
+    i.setAttribute("aria-label", "Teacher's note");
+    i.addEventListener("change", async function () {
+      var r = await sb.rpc("set_mock_note", { p_mock: mockId, p_user: userId, p_note: i.value });
+      if (r.error) { window.alert("Note not saved: " + r.error.message); return; }
+      i.title = "Saved"; if (saved) saved(i.value);
+    });
+    return i;
+  }
   async function showMock(x) {
     var done = await Promise.all([sb.rpc("mock_results", { p_id: x.id }), sb.rpc("mock_weak", { p_id: x.id })]);
     if (done[0].error || done[1].error) { window.alert((done[0].error || done[1].error).message); return; }
     var who = {}; users.forEach(function (u) { who[u.user_id] = u; });
     $("mockTitle").textContent = x.exam + ": " + x.title;
-    fill($("mockScoreRows"), done[0].data.map(function (r) {
-      var u = who[r.user_id] || {};
-      return row([person(u.full_name, u.email || "Student"), r.score + " / " + r.total, Math.round(r.score / r.total * 100) + "%", r.late ? badge("Late", "amber") : ""]);
-    }), "No student with consent has submitted yet.");
+    // do not redraw while a note is being typed
+    if (!(openMock === x.id && $("mockScoreRows").contains(document.activeElement))) {
+      fill($("mockScoreRows"), done[0].data.map(function (r) {
+        var u = who[r.user_id] || {}, cell = el("div", "actions"), note = noteBox(x.id, r.user_id, r.note);
+        cell.append(note); if (r.late) cell.append(badge("Late", "amber"));
+        return row([person(u.full_name, u.email || "Student"), r.score + " / " + r.total, Math.round(r.score / r.total * 100) + "%", cell]);
+      }), "No student with consent has submitted yet.");
+    }
     fill($("mockWeakRows"), done[1].data.map(function (w) { return row([w.topic, w.wrong, w.correct]); }), "Nothing yet.");
     $("mockDetail").hidden = false;
+    openMock = x.id;
   }
   async function drawMocks() {
     var r = await sb.rpc("list_mocks");
@@ -841,10 +869,13 @@
         if (!window.confirm("Delete " + x.title + " and its results?")) return;
         var d = await sb.rpc("delete_mock", { p_id: x.id });
         if (d.error) window.alert(d.error.message);
-        $("mockDetail").hidden = true; drawMocks();
+        $("mockDetail").hidden = true; openMock = null; drawMocks();
       }));
       return row([x.exam, x.title, x.class || "All", x.questions, x.minutes, x.closes || "-", x.done, x.average == null ? "-" : x.average + "%", box]);
     }), r.error ? r.error.message : "No mock exams yet.");
+    // keep the open results list growing as more students submit
+    var open = (r.data || []).filter(function (x) { return x.id === openMock; })[0];
+    if (open) showMock(open);
   }
   function setupMocks() {
     if (!mocksReady) {
@@ -1365,6 +1396,7 @@
 
   await load();
   setInterval(load, 60000);
+  if (!isBoss) setInterval(function () { if (!document.hidden && openMock !== null && !$("mockDetail").closest("section").hidden) drawMocks(); }, 15000);
 })().catch(function (e) { document.getElementById("msg").textContent = "Error: " + e.message; });
 </script>
 </body>

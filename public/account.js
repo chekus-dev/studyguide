@@ -603,6 +603,18 @@
     }, 1000);
   })();
 
+  // ---------- greet by first name ----------
+  setInterval(function () {
+    var title = document.getElementById("welcome-title");
+    if (!title || !title.firstChild) return;
+    var meta = (session && session.user && session.user.user_metadata) || {};
+    var words = String(meta.full_name || meta.name || "").trim().split(/\s+/)
+      .filter(function (w) { return w && !/^(mr|mrs|miss|ms|dr|master|mallam)\.?$/i.test(w); });
+    var first = words[0] ? words[0].charAt(0).toUpperCase() + words[0].slice(1) : "";
+    var text = first ? "Welcome, " + first + "!" : "Welcome!";
+    if (title.firstChild.nodeValue !== text) title.firstChild.nodeValue = text;
+  }, 500);
+
   // ---------- sidebar box ----------
   var box = null;
   function renderBox() {
@@ -693,7 +705,7 @@
     var again = field("Confirm password", "password", "confirm_password", "new-password");
     if (mode === "signup" || mode === "newpass") form.insertBefore(again.wrap, submit);
     sgEye(pass.input); sgEye(again.input);
-    var fullName = field("Full name", "text", "full_name", "name");
+    var fullName = field("Full name (first name first)", "text", "full_name", "name");
     if (mode === "signup") form.prepend(fullName.wrap);
     var schoolField = field("School code (students only)", "text", "school_code", "off"); schoolField.input.required = false;
     if (mode === "signup") form.insertBefore(schoolField.wrap, submit);

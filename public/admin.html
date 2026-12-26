@@ -1114,6 +1114,15 @@
       var box = el("div", "actions");
       box.append(button("View", "", function () { viewProof(x); }));
       if (x.status === "Waiting") box.append(button("Approve", "primary", async function () {
+        var typed = window.prompt("Type the amount shown on the receipt (naira):");
+        if (typed === null) return;
+        var seen = Number(typed.replace(/[\u20a6,\s]|NGN/gi, ""));
+        if (!(seen > 0)) { window.alert("Type the amount as a number, like 50000."); return; }
+        if (seen !== Number(x.amount)) {
+          if (!window.confirm("The receipt shows " + naira(seen) + " but the school entered " + naira(x.amount) + ".\n\nOK rejects it. Cancel if you typed it wrongly.")) return;
+          if (await run("reject_proof", { p_id: x.id, p_reason: "The receipt shows " + naira(seen) + " but you entered " + naira(x.amount) + ". Please send it again with the correct amount." })) drawProofs();
+          return;
+        }
         var suggest = new Date(Date.now() + 120 * 86400000).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
         var until = window.prompt("Check the money is in your account first.\n" + x.school_name + " is now paid until which date? (YYYY-MM-DD)", suggest);
         if (until && await run("approve_proof", { p_id: x.id, p_until: until.trim() })) drawProofs();

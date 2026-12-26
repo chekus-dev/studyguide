@@ -394,6 +394,24 @@
   }
   window.addEventListener("resize", sgFitSidebar);
 
+  // ---------- clear account buttons ----------
+  function sgAccountButtons() {
+    var side = $(".sidebar"), box = $(".sidebar .account-box.is-user");
+    if (!side || !box) return;
+    if (!document.getElementById("sg-account-style")) {
+      var style = el("style"); style.id = "sg-account-style";
+      style.textContent =
+        ".sidebar .account-menu .account-signout{display:block!important;width:100%!important;box-sizing:border-box;margin:8px 0 0!important;padding:10px 12px!important;border-radius:10px!important;border:1px solid rgba(165,180,252,.45)!important;background:rgba(129,140,248,.18)!important;color:#fff!important;font-size:14px!important;font-weight:700!important;text-align:center!important;text-decoration:none!important;cursor:pointer}" +
+        ".sidebar .account-menu .account-signout:first-of-type{background:#4f46e5!important;border-color:#6366f1!important}" +
+        ".sidebar .account-menu .account-signout:last-of-type{background:rgba(248,113,113,.16)!important;border-color:rgba(248,113,113,.55)!important;color:#fecaca!important}" +
+        ".sidebar.sg-scroll>.account-box.is-user{position:sticky;bottom:0;margin-top:auto;padding-bottom:10px;z-index:5}";
+      document.head.append(style);
+    }
+    // Solid backing, so menu links do not show through while they scroll underneath.
+    var bg = getComputedStyle(side).backgroundColor;
+    box.style.backgroundColor = side.classList.contains("sg-scroll") ? (bg === "rgba(0, 0, 0, 0)" ? "#111a2e" : bg) : "";
+  }
+
   // ---------- sidebar box ----------
   var box = null;
   function renderBox() {
@@ -424,7 +442,7 @@
       window.alert(r.error ? r.error.message : "You have joined " + r.data + ".");
     });
     var tasks = el("button", "account-signout", "My classwork"); tasks.type = "button"; tasks.addEventListener("click", showAssignments);
-    menu.append(tasks, join, out); box.append(avatar, menu); sgFitSidebar();
+    menu.append(tasks, join, out); box.append(avatar, menu); sgFitSidebar(); sgAccountButtons();
   }
 
   async function signOut() {

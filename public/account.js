@@ -644,7 +644,7 @@
       var r = await sb.rpc("join_school", { p_code: code });
       window.alert(r.error ? r.error.message : "You have joined " + r.data + ".");
     });
-    var tasks = el("button", "account-signout", "My classwork"); tasks.type = "button"; tasks.addEventListener("click", showAssignments);
+    var tasks = el("button", "account-signout sg-mocks-only", "My classwork"); tasks.type = "button"; tasks.addEventListener("click", showAssignments);
     menu.append(tasks, join, out);
     var mocks = el("button", "account-signout sg-mocks-only", "Mock exams"); mocks.type = "button"; mocks.addEventListener("click", showMocks);
     menu.insertBefore(mocks, join); box.append(avatar, menu); sgFitSidebar(); sgAccountButtons();

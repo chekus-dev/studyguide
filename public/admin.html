@@ -235,6 +235,25 @@
       </div>
     </section>
 
+    <section data-section="mocks" hidden>
+      <div class="panel">
+        <div class="panel-head"><h2>New mock exam</h2></div>
+        <form id="mockForm"><select id="mExam"><option>WAEC</option><option>NECO</option><option>JAMB</option><option>BECE</option><option value="School">School test</option></select><select id="mClass"><option value="">All classes</option><option>JSS1</option><option>JSS2</option><option>JSS3</option><option>SSS1</option><option>SSS2</option><option>SSS3</option></select><input id="mSubject" placeholder="Subject" maxlength="60" list="subjectNames" required><input id="mTitle" placeholder="Title, e.g. Biology Mock 1" maxlength="120" required><label>Minutes <input id="mMinutes" type="number" min="1" max="240" value="30" required></label><label>Closes <input id="mCloses" type="date"></label>
+          <textarea id="mText" rows="12" style="flex-basis:100%;width:100%;font:inherit;padding:10px" placeholder="1. Which part of the cell controls its activities?&#10;A. Cell wall&#10;B. Nucleus&#10;C. Vacuole&#10;D. Cytoplasm&#10;Answer: B&#10;Topic: Cells&#10;&#10;2. ..." required></textarea>
+          <p id="mockCheck" role="status" style="flex-basis:100%;margin:0"></p><button class="btn primary">Create mock</button></form>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Mock exams</h2></div>
+        <div class="wrap"><table><thead><tr><th>Exam</th><th>Title</th><th>Class</th><th>Questions</th><th>Minutes</th><th>Closes</th><th>Done</th><th>Average</th><th></th></tr></thead><tbody id="mockRows"></tbody></table></div>
+        <div id="mockDetail" hidden>
+          <div class="panel-head"><h2 id="mockTitle"></h2></div>
+          <div class="wrap"><table><thead><tr><th>Student</th><th>Score</th><th>Percent</th><th>Note</th></tr></thead><tbody id="mockScoreRows"></tbody></table></div>
+          <div class="panel-head"><h2>Weak topics in this mock</h2></div>
+          <div class="wrap"><table><thead><tr><th>Topic</th><th>Wrong or blank</th><th>Correct</th></tr></thead><tbody id="mockWeakRows"></tbody></table></div>
+        </div>
+      </div>
+    </section>
+
     <section data-section="weak" hidden>
       <div class="panel">
         <div class="panel-head"><h2>Topics students are failing</h2></div>
@@ -274,7 +293,7 @@
   document.body.className = portal;
   var VIEWS = isBoss
     ? [["overview", "Overview"], ["schools", "Schools"], ["staff", "School admins"], ["users", "Users"], ["access", "Access"], ["activity", "Activity"]]
-    : [["overview", "Overview"], ["users", "Students"], ["assignments", "Classwork"], ["scores", "Scores"], ["broadsheet", "Broadsheet"], ["weak", "Weak topics"], ["staff", "Staff"], ["profile", "My profile"], ["settings", "Join code"], ["activity", "Activity"]];
+    : [["overview", "Overview"], ["users", "Students"], ["assignments", "Classwork"], ["scores", "Scores"], ["broadsheet", "Broadsheet"], ["mocks", "Mock exams"], ["weak", "Weak topics"], ["staff", "Staff"], ["profile", "My profile"], ["settings", "Join code"], ["activity", "Activity"]];
   VIEWS.forEach(function (v, i) { var b = document.createElement("button"); b.dataset.view = v[0]; b.textContent = v[1]; if (!i) b.className = "active"; $("nav").append(b); });
   $("roleName").textContent = isBoss ? "Super Admin" : "School Admin";
   document.title = (isBoss ? "Super Admin" : "School Admin") + " | StudyGuide";
@@ -720,6 +739,73 @@
     window.addEventListener("beforeunload", function (e) { if (unsaved) e.preventDefault(); });
   }
 
+  // ---------- mock exams ----------
+  var mocksReady = false;
+  function parseQuestions(text) {
+    var list = [], bad = [], q = null;
+    String(text).split(/\r?\n/).forEach(function (raw) {
+      var line = raw.trim(), m;
+      if (!line) return;
+      if ((m = line.match(/^\d+\s*[.)]\s+(.*)$/))) { q = { q: m[1], options: [], answer: null, topic: "" }; list.push(q); return; }
+      if (!q) { bad.push("Start each question with its number, like 1."); return; }
+      if ((m = line.match(/^ans(?:wer)?\s*[:\-]\s*\(?([A-E])\b/i))) q.answer = m[1].toUpperCase().charCodeAt(0) - 65;
+      else if ((m = line.match(/^topic\s*[:\-]\s*(.+)$/i))) q.topic = m[1].slice(0, 80);
+      else if ((m = line.match(/^\(?([A-E])\s*[.)]\s*(.+)$/i)) && m[1].toUpperCase().charCodeAt(0) - 65 === q.options.length) q.options.push(m[2]);
+      else if (!q.options.length) q.q += "\n" + line;
+      else bad.push("Question " + list.length + ": check the line \"" + line.slice(0, 40) + "\"");
+    });
+    list.forEach(function (x, i) {
+      if (x.options.length < 2) bad.push("Question " + (i + 1) + " needs options A, B and so on.");
+      else if (x.answer == null || x.answer >= x.options.length) bad.push("Question " + (i + 1) + " needs a line like Answer: B");
+    });
+    return { list: list, problems: bad };
+  }
+  async function showMock(x) {
+    var done = await Promise.all([sb.rpc("mock_results", { p_id: x.id }), sb.rpc("mock_weak", { p_id: x.id })]);
+    if (done[0].error || done[1].error) { window.alert((done[0].error || done[1].error).message); return; }
+    var who = {}; users.forEach(function (u) { who[u.user_id] = u; });
+    $("mockTitle").textContent = x.exam + ": " + x.title;
+    fill($("mockScoreRows"), done[0].data.map(function (r) {
+      var u = who[r.user_id] || {};
+      return row([person(u.full_name, u.email || "Student"), r.score + " / " + r.total, Math.round(r.score / r.total * 100) + "%", r.late ? badge("Late", "amber") : ""]);
+    }), "No student with consent has submitted yet.");
+    fill($("mockWeakRows"), done[1].data.map(function (w) { return row([w.topic, w.wrong, w.correct]); }), "Nothing yet.");
+    $("mockDetail").hidden = false;
+  }
+  async function drawMocks() {
+    var r = await sb.rpc("list_mocks");
+    fill($("mockRows"), (r.data || []).map(function (x) {
+      var box = el("div", "actions");
+      box.append(button("Results", "primary", function () { showMock(x); }), button("Delete", "danger", async function () {
+        if (!window.confirm("Delete " + x.title + " and its results?")) return;
+        var d = await sb.rpc("delete_mock", { p_id: x.id });
+        if (d.error) window.alert(d.error.message);
+        $("mockDetail").hidden = true; drawMocks();
+      }));
+      return row([x.exam, x.title, x.class || "All", x.questions, x.minutes, x.closes || "-", x.done, x.average == null ? "-" : x.average + "%", box]);
+    }), r.error ? r.error.message : "No mock exams yet.");
+  }
+  function setupMocks() {
+    if (!mocksReady) {
+      mocksReady = true;
+      $("mText").addEventListener("input", function () {
+        var p = parseQuestions($("mText").value);
+        $("mockCheck").textContent = !$("mText").value.trim() ? "" : p.problems.length ? p.problems.slice(0, 3).join("  ") : p.list.length + " question(s) ready.";
+      });
+      $("mockForm").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        var p = parseQuestions($("mText").value);
+        if (p.problems.length || !p.list.length) { window.alert(p.problems.slice(0, 5).join("\n") || "Add some questions."); return; }
+        var send = e.submitter; if (send) send.disabled = true;
+        var r = await sb.rpc("create_mock", { p_exam: $("mExam").value, p_subject: $("mSubject").value, p_title: $("mTitle").value, p_class: $("mClass").value, p_minutes: Number($("mMinutes").value), p_closes: $("mCloses").value || null, p_questions: p.list });
+        if (send) send.disabled = false;
+        if (r.error) { window.alert(r.error.message); return; }
+        e.target.reset(); $("mockCheck").textContent = "Mock created."; drawMocks();
+      });
+    }
+    drawMocks();
+  }
+
   // ---------- activity ----------
   // Tidies maths symbols and shows <u>underlines</u>. Everything else stays plain text.
   function line(parent, text, cls) {
@@ -872,7 +958,7 @@
       fillProfile(staff.filter(function (t) { return t.email === myEmail; })[0]);
     }
     drawUsers(); drawActivity(); drawSchools();
-    if (isBoss) await drawAccess(); else { setupScores(); await drawClasswork(); }
+    if (isBoss) await drawAccess(); else { setupScores(); setupMocks(); await drawClasswork(); }
     $("msg").textContent = (isBoss ? "" : schools.map(function (x) { return x.name; }).join(", ") + " \u00b7 ") + "Updated " + fmt(Date.now());
   }
 

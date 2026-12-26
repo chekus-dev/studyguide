@@ -455,6 +455,137 @@
     if (still.data === false) checkAccess();
   }, 60000);
 
+  // ---------- mock exams ----------
+  var sgMockTimer = null;
+  function sgOverlay() {
+    var old = document.getElementById("sg-mock"); if (old) old.remove();
+    clearInterval(sgMockTimer);
+    if (!document.getElementById("sg-mock-style")) {
+      var style = el("style"); style.id = "sg-mock-style";
+      style.textContent = "#sg-mock{position:fixed;inset:0;z-index:100000;overflow:auto;background:#0f1117;color:#eee;padding:0 14px 40px;text-align:left}" +
+        "#sg-mock .wrap{max-width:680px;margin:0 auto}#sg-mock h3{color:#fff!important}" +
+        "#sg-mock .top{position:sticky;top:0;background:#0f1117;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #2a2f3c}" +
+        "#sg-mock .item{background:#19191d;border:1px solid #2a2f3c;border-radius:12px;padding:14px;margin-top:12px}" +
+        "#sg-mock .q{white-space:pre-wrap;margin:0 0 8px;font-weight:700}" +
+        "#sg-mock label{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid #333;border-radius:10px;margin-top:6px;cursor:pointer}" +
+        "#sg-mock .right{border-color:#22c55e;background:rgba(34,197,94,.15)}#sg-mock .wrong{border-color:#f87171;background:rgba(248,113,113,.15)}" +
+        "#sg-mock button{padding:10px 16px;border-radius:10px;border:0;background:#4f46e5;color:#fff;font-weight:700;cursor:pointer}" +
+        "#sg-mock button.plain{background:#2a2f3c}";
+      document.head.append(style);
+    }
+    var back = el("div"); back.id = "sg-mock";
+    var wrap = el("div", "wrap"); back.append(wrap); document.body.append(back);
+    return wrap;
+  }
+  function sgButton(text, cls, onClick) { var b = el("button", cls, text); b.type = "button"; b.addEventListener("click", onClick); return b; }
+  function sgCloseMock() { clearInterval(sgMockTimer); var o = document.getElementById("sg-mock"); if (o) o.remove(); }
+
+  async function showMocks() {
+    var r = await sb.rpc("my_mocks");
+    if (r.error) { window.alert(r.error.message); return; }
+    var wrap = sgOverlay(), top = el("div", "top");
+    top.append(el("h3", "", "Mock exams"), sgButton("Close", "plain", sgCloseMock));
+    wrap.append(top);
+    r.data.forEach(function (x) {
+      var item = el("div", "item");
+      item.append(el("p", "q", x.exam + " " + x.subject + ": " + x.title),
+        el("div", "", x.questions + " questions, " + x.minutes + " minutes" + (x.closes ? ". Closes " + x.closes : "")));
+      var action = null;
+      if (x.finished) { item.append(el("div", "", "Your score: " + x.score + " / " + x.questions)); action = sgButton("See result", "plain", function () { sgResult(x); }); }
+      else if (x.started || !x.closed) action = sgButton(x.started ? "Continue" : "Start", "", function () {
+        if (x.started || window.confirm("Start now? The " + x.minutes + " minute timer keeps running even if you close the page.")) sgSit(x);
+      });
+      else item.append(el("div", "", "Closed"));
+      if (action) { action.style.marginTop = "10px"; item.append(action); }
+      wrap.append(item);
+    });
+    if (!r.data.length) wrap.append(el("p", "", "No mock exams yet. Your school adds them."));
+  }
+
+  async function sgSit(mock) {
+    var r = await sb.rpc("start_mock", { p_id: mock.id });
+    if (r.error) { window.alert(r.error.message); return; }
+    var questions = r.data.questions, end = Date.now() + r.data.seconds_left * 1000;
+    var key = "sg-mock-" + mock.id + "-" + session.user.id, answers = [], sending = false, triedAt = 0;
+    try { answers = JSON.parse(localStorage.getItem(key)) || []; } catch (e) { answers = []; }
+    var wrap = sgOverlay(), top = el("div", "top"), clock = el("strong"), note = el("p");
+    async function send() {
+      if (sending) return;
+      sending = true; triedAt = Date.now(); note.textContent = "Submitting...";
+      var full = questions.map(function (q, i) { return answers[i] == null ? null : answers[i]; });
+      var done = await sb.rpc("submit_mock", { p_id: mock.id, p_answers: full });
+      if (done.error && !/already submitted/.test(done.error.message)) {
+        sending = false; note.textContent = "Not sent: " + done.error.message + ". Check your internet; your answers are kept."; return;
+      }
+      clearInterval(sgMockTimer);
+      try { localStorage.removeItem(key); } catch (e) {}
+      sgResult(mock);
+    }
+    function submit() {
+      var blank = questions.length - questions.filter(function (q, i) { return answers[i] != null; }).length;
+      if (window.confirm(blank ? "You have " + blank + " unanswered. Submit anyway?" : "Submit your answers?")) send();
+    }
+    top.append(el("strong", "", mock.title), clock, sgButton("Submit", "", submit));
+    wrap.append(top);
+    questions.forEach(function (q, i) {
+      var item = el("div", "item"); item.append(el("p", "q", (i + 1) + ". " + q.q));
+      q.options.forEach(function (text, n) {
+        var label = el("label"), pick = el("input"); pick.type = "radio"; pick.name = "sgq" + i; pick.checked = answers[i] === n;
+        pick.addEventListener("change", function () { answers[i] = n; try { localStorage.setItem(key, JSON.stringify(answers)); } catch (e) {} });
+        label.append(pick, el("span", "", String.fromCharCode(65 + n) + ". " + text)); item.append(label);
+      });
+      wrap.append(item);
+    });
+    var last = sgButton("Submit answers", "", submit); last.style.marginTop = "16px";
+    wrap.append(last, note, sgButton("Leave (timer keeps running)", "plain", sgCloseMock));
+    function tick() {
+      var left = Math.max(0, Math.round((end - Date.now()) / 1000));
+      clock.textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+      if (!left && Date.now() - triedAt > 5000) send();
+    }
+    sgMockTimer = setInterval(tick, 500); tick();
+  }
+
+  async function sgResult(mock) {
+    var r = await sb.rpc("mock_report", { p_id: mock.id });
+    if (r.error) { window.alert(r.error.message); return; }
+    var d = r.data, wrap = sgOverlay(), top = el("div", "top");
+    top.append(el("h3", "", "Your result"), sgButton("Back", "plain", showMocks));
+    var sum = el("div", "item");
+    sum.append(el("p", "q", mock.title + ": " + d.score + " / " + d.total + " (" + Math.round(d.score / d.total * 100) + "%)"),
+      el("div", "", d.weak.length ? "Revise these topics: " + d.weak.join(", ") : ""));
+    if (!d.review) sum.append(el("div", "", "The correct answers will show here after " + d.closes + "."));
+    wrap.append(top, sum);
+    (d.review || []).forEach(function (q, i) {
+      var item = el("div", "item"); item.append(el("p", "q", (i + 1) + ". " + q.q));
+      q.options.forEach(function (text, n) {
+        var mine = q.chosen === n, line = el("label", n === q.answer ? "right" : mine ? "wrong" : "");
+        line.append(el("span", "", String.fromCharCode(65 + n) + ". " + text + (n === q.answer ? "  (correct)" : "") + (mine ? "  (your answer)" : "")));
+        item.append(line);
+      });
+      wrap.append(item);
+    });
+  }
+
+  // ---------- mock exams on the Exam Practice page ----------
+  setInterval(function () {
+    var card = document.getElementById("sg-mock-card");
+    if (!session || !/^\/exam(\.html)?\/?$/.test(location.pathname)) { if (card) card.remove(); return; }
+    if (card) return;
+    var main = document.querySelector("main");
+    card = el("div"); card.id = "sg-mock-card";
+    card.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px;padding:16px;border-radius:14px;background:#1e1b4b;color:#fff;border:1px solid #6366f1;box-sizing:border-box;width:100%;grid-column:1/-1";
+    var text = el("div"), title = el("strong", "", "School mock exams");
+    title.style.cssText = "display:block;font-size:17px;color:#fff";
+    text.append(title, el("span", "", "Timed WAEC, NECO, JAMB and BECE practice set by your school."));
+    var open = el("button", "", "Open mock exams"); open.type = "button";
+    open.style.cssText = "padding:11px 18px;border:0;border-radius:10px;background:#4f46e5;color:#fff;font-weight:700;cursor:pointer";
+    open.addEventListener("click", showMocks);
+    card.append(text, open);
+    if (main) main.prepend(card);
+    else { card.style.cssText += ";position:fixed;right:12px;bottom:12px;width:auto;max-width:calc(100vw - 24px);z-index:9000"; document.body.append(card); }
+  }, 800);
+
   // ---------- sidebar box ----------
   var box = null;
   function renderBox() {
@@ -485,7 +616,9 @@
       window.alert(r.error ? r.error.message : "You have joined " + r.data + ".");
     });
     var tasks = el("button", "account-signout", "My classwork"); tasks.type = "button"; tasks.addEventListener("click", showAssignments);
-    menu.append(tasks, join, out); box.append(avatar, menu); sgFitSidebar(); sgAccountButtons();
+    menu.append(tasks, join, out);
+    var mocks = el("button", "account-signout", "Mock exams"); mocks.type = "button"; mocks.addEventListener("click", showMocks);
+    menu.insertBefore(mocks, join); box.append(avatar, menu); sgFitSidebar(); sgAccountButtons();
   }
 
   async function signOut() {

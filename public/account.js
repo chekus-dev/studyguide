@@ -245,7 +245,7 @@
     var msg = el("p", "", "");
     lock.append(
       el("h2", "", "Access needed"),
-      el("p", "", "To use StudyGuide, contact us first: " + CONTACT),
+      el("p", "", "To use StudyGuide, contact us: " + CONTACT + ". School accounts: your school's subscription may have ended."),
       el("p", "", "Send this email address: " + session.user.email),
       el("p", "", "School student? Enter your school code."),
       code,
@@ -447,6 +447,13 @@
     style.textContent = ".account-card h1,.account-card h2,.account-card h3,.account-card h4{color:inherit!important}";
     document.head.appendChild(style);
   })();
+
+  // ---------- lose access while the app is open ----------
+  setInterval(async function () {
+    if (!sb || !session || lock || document.hidden) return;
+    var still = await sb.rpc("has_access");
+    if (still.data === false) checkAccess();
+  }, 60000);
 
   // ---------- sidebar box ----------
   var box = null;

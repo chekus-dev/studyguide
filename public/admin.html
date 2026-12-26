@@ -601,7 +601,18 @@
         var box = el("div", "actions"); box.append(codeButton(x));
         if (isBoss) box.append(button("Delete", "danger", function () { if (window.confirm("Delete " + x.name + "?")) run("delete_school", { p_code: x.code }); }));
         var plan = plans[x.code] || {};
-        var until = plan.paid_until ? badge(plan.paid_until, plan.paid_until < new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }) ? "red" : "green") : "No end date";
+        var day = function (offset) { return new Date(Date.now() + offset * 86400000).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }); };
+        var blocked = !!plan.paid_until && plan.paid_until < day(0);
+        var max = plan.max_students != null ? plan.max_students : null;
+        if (isBoss) box.prepend(blocked
+          ? button("Unblock", "primary", function () {
+              var until = window.prompt(x.name + " has paid until which date? (YYYY-MM-DD)", day(120));
+              if (until) run("set_school_plan", { p_code: x.code, p_until: until.trim(), p_max: max });
+            })
+          : button("Block", "danger", function () {
+              if (window.confirm("Block " + x.name + "? Its students and school admins lose access until you unblock it.")) run("set_school_plan", { p_code: x.code, p_until: day(-1), p_max: max });
+            }));
+        var until = plan.paid_until ? badge(blocked ? "Blocked (" + plan.paid_until + ")" : plan.paid_until, blocked ? "red" : "green") : "No end date";
         return row([x.name, el("code", "", x.code), x.students + (plan.max_students != null ? " of " + plan.max_students : ""), until, box]);
       });
     };

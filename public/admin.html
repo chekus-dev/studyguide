@@ -222,7 +222,7 @@
       <div class="panel">
         <div class="panel-head"><h2>Enter paper test and exam scores</h2></div>
         <form id="scoreForm"><select id="sClass"><option>JSS1</option><option>JSS2</option><option>JSS3</option><option>SSS1</option><option>SSS2</option><option>SSS3</option><option value="-">No class set</option></select><input id="sSubject" placeholder="Subject" maxlength="60" list="subjectNames"><input id="sSession" placeholder="2026/2027" maxlength="9" aria-label="Session"><select id="sTerm"><option>First Term</option><option>Second Term</option><option>Third Term</option></select></form>
-        <div class="wrap"><table><thead><tr><th>Student</th><th>CA (out of 40)</th><th>Exam (out of 60)</th><th>Total</th></tr></thead><tbody id="scoreRows"></tbody></table></div>
+        <div class="wrap"><table><thead><tr><th>Student</th><th>CA (out of 100)</th><th>Exam (out of 100)</th><th>Total /100</th></tr></thead><tbody id="scoreRows"></tbody></table></div>
         <div class="panel-head"><p id="scoreNote" role="status"></p><button class="btn primary" id="saveScores" type="button">Save scores</button></div>
       </div>
     </section>
@@ -562,7 +562,7 @@
     var practice = table(["Subject", "Classwork /20", "Assignment /20", "Drills /20", "Exam practice /40", "Total /100", "Grade", "Remark"], subjectRows, "No marked work yet.", "scores");
     var parts = [bar, dates, head, details,
       el("h4", "", "Academic performance"),
-      paper ? table(["Subject", "CA /40", "Exam /60", "Total /100", "Grade", "Remark"], paperRows, "", "scores") : practice,
+      paper ? table(["Subject", "CA /100", "Exam /100", "Total /100", "Grade", "Remark"], paperRows, "", "scores") : practice,
       el("div", "overall", average === null ? "Overall average: not yet available" :
         "Subjects: " + totals.length + "   |   Overall average: " + average + "%   |   Grade: " + gradeFor(average)[1] + " (" + gradeFor(average)[2] + ")"),
       el("p", "key", "Grades: A1 75-100, B2 70-74, B3 65-69, C4 60-64, C5 55-59, C6 50-54, D7 45-49, E8 40-44, F9 0-39"),
@@ -572,7 +572,7 @@
     if (notes.length) parts.push(el("h4", "", "Notes on marked work"), table(["Topic", "Mark", "Teacher's note"], notes, ""));
     var mine = staff.filter(function (t) { return (t.classes || []).indexOf(u.class) !== -1 && t.job_title === "Class teacher"; })[0];
     parts.push(remark("Class teacher's remark", mine && mine.full_name), remark("Principal's remark", ""),
-      el("p", "key", paper ? "CA and Exam scores are entered by the school. Practice scores come from work recorded in StudyGuide." : "Scores come from work recorded in StudyGuide. This is a progress report, not an official examination result."));
+      el("p", "key", paper ? "CA and Exam scores are entered by the school; CA counts 40% and Exam 60% of each total. Practice scores come from work recorded in StudyGuide." : "Scores come from work recorded in StudyGuide. This is a progress report, not an official examination result."));
     // keep the typed remarks, ratings and names when the dates change (term and session follow the dates)
     var typed = function () { return Array.from($("reportSheet").querySelectorAll("textarea, select, .remark input")); };
     var keep = $("reportSheet").dataset.student === u.user_id ? typed().map(function (f) { return f.value; }) : null;
@@ -598,7 +598,7 @@
       .sort(function (a, b) { return String(a.full_name || a.email).localeCompare(String(b.full_name || b.email)); });
   }
   function num(v) { return v === "" || v == null ? null : Number(v); }
-  function totalOf(ca, exam) { return ca == null || exam == null ? null : Math.round(Number(ca) + Number(exam)); }
+  function totalOf(ca, exam) { return ca == null || exam == null ? null : Math.round(Number(ca) * 0.4 + Number(exam) * 0.6); }
   async function drawScores() {
     var cls = $("sClass").value, subject = subjectName($("sSubject").value), session = $("sSession").value.trim(), term = $("sTerm").value;
     var key = [cls, subject, session, term].join("|");
@@ -617,7 +617,7 @@
         i.value = value == null ? "" : Number(value);
         return i;
       };
-      var ca = box(have.ca, 40), exam = box(have.exam, 60);
+      var ca = box(have.ca, 100), exam = box(have.exam, 100);
       var add = function () { var t = totalOf(num(ca.value), num(exam.value)); total.textContent = t == null ? "-" : t; };
       [ca, exam].forEach(function (i) { i.addEventListener("input", function () { unsaved = true; add(); }); });
       add();
@@ -637,7 +637,7 @@
       inputs.forEach(function (i) { if (!i.checkValidity()) wrong = true; });
       rows.push({ user_id: tr.dataset.user, ca: num(inputs[0].value), exam: num(inputs[1].value) });
     });
-    if (wrong) { window.alert("CA must be 0 to 40 and Exam 0 to 60."); return; }
+    if (wrong) { window.alert("CA and Exam must each be 0 to 100."); return; }
     $("saveScores").disabled = true;
     var r = await sb.rpc("save_scores", { p_session: loadedFor.session, p_term: loadedFor.term, p_subject: loadedFor.subject, p_rows: rows });
     $("saveScores").disabled = false;
@@ -698,7 +698,7 @@
     pageStyle(true);
     $("reportSheet").dataset.student = "";
     $("reportSheet").replaceChildren(bar, title, table,
-      el("p", "key", "Each subject is CA (40) + Exam (60). Position is by average over the subjects scored; equal averages share a position. inc = only CA or only Exam entered, not counted."));
+      el("p", "key", "Each subject total is 40% of CA plus 60% of Exam. Position is by average over the subjects scored; equal averages share a position. inc = only CA or only Exam entered, not counted."));
     $("report").hidden = false; $("report").scrollTop = 0;
   }
   function setupScores() {

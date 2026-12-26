@@ -412,6 +412,14 @@
     box.style.backgroundColor = side.classList.contains("sg-scroll") ? (bg === "rgba(0, 0, 0, 0)" ? "#111a2e" : bg) : "";
   }
 
+  // ---------- readable headings in pop-up boxes ----------
+  (function () {
+    var style = document.createElement("style");
+    style.id = "sg-heading-style";
+    style.textContent = ".account-card h1,.account-card h2,.account-card h3,.account-card h4{color:inherit!important}";
+    document.head.appendChild(style);
+  })();
+
   // ---------- sidebar box ----------
   var box = null;
   function renderBox() {

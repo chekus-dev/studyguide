@@ -85,6 +85,9 @@
   #rows td:last-child{position:sticky;right:0;background:#fff;box-shadow:-8px 0 8px -8px rgba(0,0,0,.25)}
   #rows td.empty:last-child{position:static;box-shadow:none}
   #report .sheet{max-width:780px;gap:8px;font-size:13px}
+  #report .dates{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#eef1f7;padding:8px;border-radius:8px}
+  #report .dates input{width:auto}
+  @media print{ #report .dates{display:none} }
   #report .card-head{display:block;margin:0;text-align:center;border-bottom:3px double #14315c;padding-bottom:10px;color:#14315c}
   #report .card-head h2{font-size:24px;text-transform:uppercase;letter-spacing:.04em}
   #report .card-head h3{font-size:14px;font-weight:600;margin-top:2px}
@@ -364,6 +367,7 @@
         var mark = el("input"); mark.placeholder = "Mark e.g. 8/10"; mark.value = x.mark || ""; mark.style.cssText = "width:110px;min-width:0";
         var note = el("input"); note.placeholder = "Comment"; note.value = x.comment || "";
         box.append(mark, note, button("Save", "primary", async function () {
+          if (mark.value.trim() && !/^\s*\d+(\.\d+)?\s*(\/\s*\d+(\.\d+)?|%)\s*$/.test(mark.value)) { window.alert("Write the mark like 8/10 or 80%."); return; }
           if (await run("mark_work", { p_id: a.id, p_user: x.user_id, p_mark: mark.value, p_comment: note.value })) window.alert("Saved.");
         }));
       }
@@ -400,7 +404,21 @@
     var done = await Promise.all([sb.rpc("student_lessons", { p_user: u.user_id }), sb.rpc("student_results", { p_user: u.user_id }), sb.rpc("student_work", { p_user: u.user_id })]);
     var failed = done.filter(function (r) { return r.error; })[0];
     if (failed) { window.alert(failed.error.code === "42501" ? "Parent consent is needed before a report can be made." : failed.error.message); return; }
-    var lessons = done[0].data, results = done[1].data, work = done[2].data;
+    var allResults = done[1].data, allWork = done[2].data;
+    var day = function (when) { return new Date(when).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }); };
+
+    // Start from the usual Nigerian term for today; the teacher can change the dates.
+    var today = day(Date.now()), y = Number(today.slice(0, 4));
+    var termFor = function (date) { var m = Number(date.slice(5, 7)); return m >= 9 ? "First Term" : m <= 4 ? "Second Term" : "Third Term"; };
+    var span = { "First Term": ["-09-01", "-12-31"], "Second Term": ["-01-01", "-04-30"], "Third Term": ["-05-01", "-08-31"] }[termFor(today)];
+    var from = el("input"), to = el("input");
+    from.type = to.type = "date"; from.value = y + span[0]; to.value = y + span[1];
+
+    function build() {
+    var start = from.value || today, termName = termFor(start);
+    var inTerm = function (when) { var d = day(when); return (!from.value || d >= from.value) && (!to.value || d <= to.value); };
+    var results = allResults.filter(function (r) { return inTerm(r.at); });
+    var work = allWork.filter(function (w) { return inTerm(w.given); });
 
     // every score as a percentage, grouped by subject and type of work
     var subjects = {};
@@ -411,8 +429,9 @@
       s[column].push(Math.min(100, got / outOf * 100));
     }
     work.forEach(function (w) {
-      var m = String(w.mark || "").match(/^\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*$/);
-      if (m) add(w.subject, w.kind, Number(m[1]), Number(m[2]));
+      if (w.missed) { add(w.subject, w.kind, 0, 1); return; }
+      var m = String(w.mark || "").match(/^\s*(\d+(?:\.\d+)?)\s*(?:\/\s*(\d+(?:\.\d+)?)|%)\s*$/);
+      if (m) add(w.subject, w.kind, Number(m[1]), Number(m[2] || 100));
     });
     results.forEach(function (r) {
       var lines = String(r.detail || "").split("\n");
@@ -467,10 +486,10 @@
     var head = el("header", "card-head");
     head.append(el("h2", "", (schools[0] && schools[0].name) || "School"), el("h3", "", "Student's Termly Progress Report"));
 
-    var year = new Date().getMonth() >= 8 ? new Date().getFullYear() : new Date().getFullYear() - 1;
+    var year = Number(start.slice(0, 4)) - (Number(start.slice(5, 7)) >= 9 ? 0 : 1);
     var details = el("div", "details");
     details.append(info("Name of student", u.full_name || u.email), info("Class", u.class || "-"), info("Session", write(year + "/" + (year + 1))),
-      info("Term", write("", "e.g. First Term")), info("Date issued", new Date().toLocaleDateString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "long" })),
+      info("Term", write(termName)), info("Date issued", new Date().toLocaleDateString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "long" })),
       info("Next term begins", write("")));
 
     var count = function (action) { return results.filter(function (r) { return r.action === action; }).length; };
@@ -479,14 +498,14 @@
 
     var traits = table(["Conduct and attitude", "Rating"], ["Punctuality", "Neatness", "Class participation", "Behaviour"].map(function (t) { return [t, rating()]; }), "", "half");
     var summary = table(["Work summary", "Total"], [
-      ["Classwork done", tally("Classwork")], ["Assignments done", tally("Assignment")], ["Lessons started", lessons.length],
-      ["Lesson steps passed", lessons.reduce(function (n, l) { return n + l.steps_done; }, 0)],
+      ["Classwork done", tally("Classwork")], ["Assignments done", tally("Assignment")], ["Missed work (scored 0)", work.filter(function (w) { return w.missed; }).length],
       ["Drills passed / failed", count("Passed drill") + " / " + count("Failed drill")]
     ], "", "half");
     var halves = el("div", "halves"); halves.append(summary, traits);
 
     var notes = work.filter(function (w) { return w.comment; }).slice(0, 4).map(function (w) { return [w.topic, w.mark || "-", w.comment]; });
-    var parts = [bar, head, details,
+    var dates = el("div", "dates"); dates.append("Count work from", from, "to", to);
+    var parts = [bar, dates, head, details,
       el("h4", "", "Academic performance (%)"),
       table(["Subject", "Classwork", "Assignment", "Drills", "Exam practice", "Average", "Grade", "Remark"], subjectRows, "No marked work yet.", "scores"),
       el("div", "overall", average === null ? "Overall average: not yet available" :
@@ -497,7 +516,16 @@
     var mine = staff.filter(function (t) { return (t.classes || []).indexOf(u.class) !== -1 && t.job_title === "Class teacher"; })[0];
     parts.push(remark("Class teacher's remark", mine && mine.full_name), remark("Principal's remark", ""),
       el("p", "key", "Scores come from work recorded in StudyGuide. This is a progress report, not an official examination result."));
+    // keep the typed remarks, ratings and names when the dates change (term and session follow the dates)
+    var typed = function () { return Array.from($("reportSheet").querySelectorAll("textarea, select, .remark input")); };
+    var keep = $("reportSheet").dataset.student === u.user_id ? typed().map(function (f) { return f.value; }) : null;
     $("reportSheet").replaceChildren.apply($("reportSheet"), parts);
+    if (keep) typed().forEach(function (f, i) { if (keep[i]) f.value = keep[i]; });
+    $("reportSheet").dataset.student = u.user_id;
+    }
+    from.addEventListener("change", build); to.addEventListener("change", build);
+    $("reportSheet").dataset.student = "";
+    build();
     $("report").hidden = false;
     $("report").scrollTop = 0;
   }

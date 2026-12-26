@@ -379,6 +379,21 @@
     });
   }
 
+  // ---------- let a short sidebar scroll ----------
+  function sgFitSidebar() {
+    var side = $(".sidebar"), menu = $(".sidebar .account-menu");
+    if (!side) return;
+    if (!document.getElementById("sg-sidebar-style")) {
+      var style = el("style"); style.id = "sg-sidebar-style";
+      style.textContent = ".sidebar.sg-scroll{overflow-y:auto!important;overscroll-behavior:contain;max-height:100vh;max-height:100dvh;box-sizing:border-box;padding-bottom:calc(20px + env(safe-area-inset-bottom))!important}.sidebar.sg-scroll>*{flex-shrink:0}";
+      document.head.append(style);
+    }
+    // Leave it alone when the account menu is a pop-out, so the pop-out is not clipped.
+    var popout = menu && /absolute|fixed/.test(getComputedStyle(menu).position);
+    side.classList.toggle("sg-scroll", !popout);
+  }
+  window.addEventListener("resize", sgFitSidebar);
+
   // ---------- sidebar box ----------
   var box = null;
   function renderBox() {
@@ -409,7 +424,7 @@
       window.alert(r.error ? r.error.message : "You have joined " + r.data + ".");
     });
     var tasks = el("button", "account-signout", "My classwork"); tasks.type = "button"; tasks.addEventListener("click", showAssignments);
-    menu.append(tasks, join, out); box.append(avatar, menu);
+    menu.append(tasks, join, out); box.append(avatar, menu); sgFitSidebar();
   }
 
   async function signOut() {

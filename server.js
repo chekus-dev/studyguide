@@ -373,7 +373,6 @@ function createTutorMessage(mode, message, subject, level, hasImage = false) {
     finalMessage = `[SYSTEM: This is a compulsory assessment of the student's submitted work.
     Assess the attempt against the current lesson step.
     Reject the attempt if it shows a misunderstanding of the lesson step.
-    If the student paste back your question headng reject it too.
     Reject any AI-generated or copied content that does not demonstrate the student's own understanding at all costs.
     And watch out if the student hurridly paste the answer without working through the step.
     And be very polite and encouraging in your feedback.
@@ -772,7 +771,6 @@ app.post('/drill', async (req, res) => {
 
   HARD REQUIREMENTS:
   - Return ONLY a valid JSON array, with no markdown or extra text.
-  - Write EVERY mathematical expression in LaTeX between single dollar signs, including whole equations and single symbols, for example $x \\\\ast y = x + y - xy$ or $\\\\frac{3}{5}$. NEVER write a LaTeX command such as \\\\ast or \\\\frac outside dollar signs. Inside the JSON string every LaTeX backslash MUST be doubled.
   - Return exactly 3 objects.
   - All 3 question prompts must be distinct from each other and from every previous question.
   - Each object must have exactly these keys: "question", "options", "answer".

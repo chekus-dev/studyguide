@@ -329,6 +329,34 @@
     document.body.append(notice);
   }
 
+  // ---------- sign-in message design ----------
+  function sgStyles() {
+    if (document.getElementById("sg-message-style")) return;
+    var style = el("style"); style.id = "sg-message-style";
+    style.textContent =
+      ".sg-info{display:grid;gap:10px;margin:4px 0 16px}" +
+      ".sg-info>div{display:grid;gap:2px;padding:12px 14px;border-radius:12px;border:1px solid rgba(129,140,248,.35);background:rgba(129,140,248,.10);font-size:14px;line-height:1.45;text-align:left}" +
+      ".sg-info a{justify-self:start;margin-top:6px;padding:7px 14px;border-radius:999px;background:#818cf8;color:#0b0b0d;font-weight:700;text-decoration:none}" +
+      ".account-msg.is-error:not(:empty){padding:12px 14px;border-radius:12px;border:1px solid rgba(248,113,113,.45);background:rgba(248,113,113,.12);line-height:1.45}" +
+      ".account-msg.sg-closed{display:grid;justify-items:center;gap:6px;text-align:center;padding:18px 16px!important;color:inherit}" +
+      ".sg-closed b{font-size:17px}.sg-closed i{font-style:normal;font-size:30px;line-height:1}" +
+      ".sg-closed a{margin-top:8px;padding:10px 20px;border-radius:999px;background:#d4d820;color:#111;font-weight:700;text-decoration:none}";
+    document.head.append(style);
+  }
+  function sgPrettyMessage(box) {
+    function draw() {
+      if (box.querySelector("b")) return;
+      if (box.textContent.indexOf("Sign-up is closed") !== 0) { box.classList.remove("sg-closed"); return; }
+      var mail = el("a", "", "Email us"); mail.href = "mailto:" + CONTACT + "?subject=StudyGuide%20access";
+      box.classList.add("sg-closed");
+      box.replaceChildren(el("i", "", "\ud83d\udd12"), el("b", "", "Sign-up is closed"),
+        el("span", "", "Your email is not approved yet. Send us a message and we will let you in."), mail, el("small", "", CONTACT));
+      box.scrollIntoView({ block: "nearest" });
+    }
+    new MutationObserver(draw).observe(box, { childList: true });
+    draw();
+  }
+
   // ---------- library ----------
   function loadLib() {
     if (sb) return Promise.resolve(sb);
@@ -414,7 +442,16 @@
     var title = el("h3"); var sub = el("p", "account-sub");
     var msg = el("p", "account-msg"); msg.setAttribute("role", "status");
     card.append(close, title, sub);
-    if (!session) card.append(el("p", "account-fine", "New here? Email " + CONTACT + " first. Sign-up works only after your email is approved. School students: create an account with your school code."));
+    if (!session) {
+      sgStyles();
+      var info = el("div", "sg-info");
+      var mail = el("a", "", "Email us to get access"); mail.href = "mailto:" + CONTACT + "?subject=StudyGuide%20access";
+      var newHere = el("div"); newHere.append(el("strong", "", "New here?"), el("span", "", "Your email must be approved before you sign up."), mail);
+      var pupil = el("div"); pupil.append(el("strong", "", "School student?"), el("span", "", "Tap Create an account and enter your school code."));
+      info.append(newHere, pupil);
+      card.append(info);
+      setTimeout(function () { var box = card.querySelector(".account-msg"); if (box) sgPrettyMessage(box); }, 0);
+    }
     if (!session) { close.style.display = "none"; modal.style.background = "#0b0b0d"; modal.style.zIndex = "2147483646"; }
 
     var form = el("form", "account-form"); form.noValidate = true;

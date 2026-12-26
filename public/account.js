@@ -616,6 +616,65 @@
     if (title.firstChild.nodeValue !== text) title.firstChild.nodeValue = text;
   }, 500);
 
+  // ---------- passport photo for school students ----------
+  (function () {
+    var box = null, askedAt = 0, who = null;
+    // Cut the picture to passport shape (35 x 45) and make it small.
+    function passport(file) {
+      return new Promise(function (ok, bad) {
+        var img = new Image(), url = URL.createObjectURL(file);
+        img.onload = function () {
+          var c = document.createElement("canvas"); c.width = 350; c.height = 450;
+          var scale = Math.max(c.width / img.width, c.height / img.height), w = img.width * scale, h = img.height * scale;
+          var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+          g.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h);
+          URL.revokeObjectURL(url); ok(c.toDataURL("image/jpeg", 0.8));
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); bad(new Error("Choose a photo (JPG or PNG).")); };
+        img.src = url;
+      });
+    }
+    function close() { if (box) box.remove(); box = null; }
+    function ask() {
+      var data = null;
+      box = el("div"); box.id = "sg-photo";
+      box.style.cssText = "position:fixed;inset:0;z-index:100001;overflow:auto;background:#0f1117;color:#eee;display:flex;justify-content:center;align-items:flex-start;padding:24px 16px;text-align:center";
+      var card = el("div"); card.style.cssText = "width:100%;max-width:360px;display:flex;flex-direction:column;align-items:center;gap:14px";
+      var title = el("h3", "", "Add your passport photo"); title.style.cssText = "color:#fff;margin:0;font-size:20px";
+      var help = el("p", "", "Face the camera, head and shoulders, plain background. Your school sees it on your record and report card."); help.style.margin = "0";
+      var preview = el("img"); preview.alt = "Your photo"; preview.hidden = true; preview.style.cssText = "width:175px;height:225px;border-radius:10px;border:2px solid #6366f1";
+      var pick = el("input"); pick.type = "file"; pick.accept = "image/*"; pick.setAttribute("aria-label", "Choose your passport photo"); pick.style.maxWidth = "100%";
+      var note = el("p"); note.style.cssText = "margin:0;color:#fca5a5";
+      var look = "padding:12px 18px;border:0;border-radius:10px;font-weight:700;cursor:pointer;width:100%;color:#fff;";
+      var save = el("button", "", "Save photo"); save.type = "button"; save.disabled = true; save.style.cssText = look + "background:#4f46e5;opacity:.5";
+      var out = el("button", "", "Sign out"); out.type = "button"; out.style.cssText = look + "background:#2a2f3c";
+      pick.addEventListener("change", async function () {
+        note.textContent = "";
+        try { data = await passport(pick.files[0]); preview.src = data; preview.hidden = false; }
+        catch (e) { data = null; preview.hidden = true; note.textContent = e.message; }
+        save.disabled = !data; save.style.opacity = data ? "1" : ".5";
+      });
+      save.addEventListener("click", async function () {
+        save.disabled = true; note.textContent = "Saving...";
+        var r = await sb.rpc("set_my_photo", { p_photo: data });
+        if (r.error) { note.textContent = "Not saved: " + r.error.message; save.disabled = false; return; }
+        close();
+      });
+      out.addEventListener("click", async function () { close(); await sb.auth.signOut(); location.reload(); });
+      card.append(title, help, preview, pick, note, save, out); box.append(card); document.body.append(box);
+    }
+    setInterval(async function () {
+      var id = session && session.user && session.user.id;
+      if (!id) { who = null; close(); return; }
+      // not on top of the access screen or a mock in progress
+      if (box || lock || document.getElementById("sg-mock") || document.hidden) return;
+      if (id === who && Date.now() - askedAt < 30000) return;
+      who = id; askedAt = Date.now();
+      var r = await sb.rpc("my_photo_needed");
+      if (r.data === true && !box) ask();
+    }, 1000);
+  })();
+
   // ---------- sidebar box ----------
   var box = null;
   function renderBox() {

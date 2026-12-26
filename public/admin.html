@@ -98,6 +98,8 @@
   #report .card-head{display:block;margin:0;text-align:center;border-bottom:3px double #14315c;padding-bottom:10px;color:#14315c}
   #report .card-head h2{font-size:24px;text-transform:uppercase;letter-spacing:.04em}
   #report .card-head h3{font-size:14px;font-weight:600;margin-top:2px}
+  #report .card-head{position:relative;min-height:96px;padding-left:82px;padding-right:82px}
+  #report .card-head .passport{position:absolute;right:0;top:0;width:70px;height:90px;object-fit:cover;border:1px solid #14315c}
   #report h4{margin:4px 0 0;color:#14315c;text-transform:uppercase;font-size:12px;letter-spacing:.05em}
   #report .details{display:grid;grid-template-columns:2fr 1fr 1fr;border:1px solid #14315c}
   #report .details>div{padding:5px 8px;border:1px solid #c5cede;display:grid}
@@ -339,7 +341,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var fmt = function (t) { return t ? new Date(t).toLocaleString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" }) : "-"; };
   var day = function (t) { return new Date(t).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }); };
-  var phones = {}, users = [], entries = [], schools = [], staff = [], plans = {}, opened = new Set();
+  var photos = {}, photoKey = {}, photosSince = null, phones = {}, users = [], entries = [], schools = [], staff = [], plans = {}, opened = new Set();
   var portal = location.pathname === "/school" ? "school" : "super", isBoss = portal === "super";
   document.body.className = portal;
   var VIEWS = isBoss
@@ -376,7 +378,10 @@
   function person(name, email) {
     var box = el("div", "who"), text = el("div");
     text.append(el("strong", "", name || "No name"), el("small", "", email));
-    box.append(el("div", "avatar", (name || email || "?").charAt(0).toUpperCase()), text);
+    var shot = photos[photoKey[email]], face;
+    if (shot) { face = el("img", "avatar"); face.src = shot; face.alt = ""; face.style.objectFit = "cover"; }
+    else face = el("div", "avatar", (name || email || "?").charAt(0).toUpperCase());
+    box.append(face, text);
     return box;
   }
   function isOnline(u) { return u.last_seen && Date.now() - Date.parse(u.last_seen) < 5 * 60000; }
@@ -612,6 +617,15 @@
 
     var head = el("header", "card-head");
     head.append(el("h2", "", (schools[0] && schools[0].name) || "School"), el("h3", "", "Student's Termly Progress Report"));
+    if (photos[u.user_id]) {
+      var face = el("img", "passport"); face.src = photos[u.user_id]; face.alt = "Passport photograph"; head.append(face);
+      bar.append(button("Ask for a new photo", "", async function () {
+        if (!window.confirm("Remove this photo? The student will be asked to add another.")) return;
+        var gone = await sb.rpc("remove_student_photo", { p_user: u.user_id });
+        if (gone.error) { window.alert(gone.error.message); return; }
+        delete photos[u.user_id]; $("report").hidden = true; load();
+      }));
+    }
 
     var details = el("div", "details");
     details.append(info("Name of student", u.full_name || u.email), info("Class", u.class || "-"), info("Session", write(year + "/" + (year + 1))),
@@ -1297,11 +1311,20 @@
     if (!isBoss && !mine) { if (boss) return location.replace("/admin"); return stop("Not allowed. This portal is for school admins."); }
 
     $("nav").querySelectorAll("button").forEach(function (b) { b.hidden = false; });   // back after an unpaid school is approved
+    if (!isBoss) {
+      // only photos added or changed since the last look are downloaded
+      var got = await sb.rpc("school_photos", { p_since: photosSince });
+      (got.data || []).forEach(function (x) {
+        photos[x.user_id] = x.photo;
+        if (!photosSince || Date.parse(x.updated_at) > Date.parse(photosSince)) photosSince = x.updated_at;
+      });
+    }
     var results = await Promise.all([sb.rpc("admin_users"), sb.rpc("school_list"), sb.rpc("school_staff"), sb.rpc("admin_activity")]);
     var failed = results.filter(function (r) { return r.error; })[0];
     if (failed) return stop("Error: " + failed.error.message);
 
     users = results[0].data.filter(function (u) { return isBoss ? u.role !== "student" : u.role === "student"; });
+    photoKey = {}; users.forEach(function (u) { photoKey[u.email] = u.user_id; });
     var emails = new Set(users.map(function (u) { return u.email; }));
     entries = results[3].data.filter(function (a) { return emails.has(a.email); });
     schools = results[1].data; staff = results[2].data;

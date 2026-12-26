@@ -273,6 +273,10 @@
 
     <section data-section="payments" hidden>
       <div class="panel">
+        <div class="panel-head"><h2>Receipts from schools</h2></div>
+        <div class="wrap"><table><thead><tr><th>Sent</th><th>School</th><th>Amount</th><th>Date paid</th><th>Note</th><th>Status</th><th></th></tr></thead><tbody id="proofRows"></tbody></table></div>
+      </div>
+      <div class="panel">
         <div class="panel-head"><h2>Renewals due</h2></div>
         <div class="wrap"><table><thead><tr><th>School</th><th>Paid until</th><th>Status</th><th></th></tr></thead><tbody id="dueRows"></tbody></table></div>
       </div>
@@ -289,6 +293,15 @@
         <form id="limitForm"><select id="limitCode" required></select><input id="limitSchool" type="number" min="0" placeholder="School limit per day"><input id="limitStudent" type="number" min="0" placeholder="Per student per day"><button class="btn primary">Save limit</button></form>
         <p style="padding:0 16px 12px">Leave a box empty for no limit. One request is one AI reply, drill, exam marking or search.</p>
         <div class="wrap"><table><thead><tr><th>School</th><th>Used today</th><th>Last 30 days</th><th>School limit</th><th>Per student</th></tr></thead><tbody id="usageRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <section data-section="billing" hidden>
+      <div class="panel">
+        <div class="panel-head"><h2>Send proof of payment</h2></div>
+        <p id="billStatus" style="padding:12px 16px 0;margin:0"></p>
+        <form id="proofForm"><input id="prAmount" type="number" min="1" step="any" placeholder="Amount paid (naira)" required><label>Date paid <input id="prDate" type="date" required></label><input id="prNote" placeholder="Note, e.g. bank and term" maxlength="120"><label>Receipt <input id="prFile" type="file" accept="image/*,application/pdf" required></label><button class="btn primary">Send receipt</button></form>
+        <div class="wrap"><table><thead><tr><th>Sent</th><th>Amount</th><th>Date paid</th><th>Status</th><th>Reply</th></tr></thead><tbody id="myProofRows"></tbody></table></div>
       </div>
     </section>
 
@@ -332,6 +345,7 @@
   var VIEWS = isBoss
     ? [["overview", "Overview"], ["schools", "Schools"], ["payments", "Payments"], ["usage", "AI usage"], ["staff", "School admins"], ["users", "Users"], ["access", "Access"], ["activity", "Activity"]]
     : [["overview", "Overview"], ["users", "Students"], ["attendance", "Attendance"], ["assignments", "Classwork"], ["scores", "Scores"], ["broadsheet", "Broadsheet"], ["mocks", "Mock exams"], ["weak", "Weak topics"], ["staff", "Staff"], ["profile", "My profile"], ["settings", "Join code"], ["activity", "Activity"]];
+  if (!isBoss) VIEWS.splice(VIEWS.length - 1, 0, ["billing", "Payment"]);
   VIEWS.forEach(function (v, i) { var b = document.createElement("button"); b.dataset.view = v[0]; b.textContent = v[1]; if (!i) b.className = "active"; $("nav").append(b); });
   $("roleName").textContent = isBoss ? "Super Admin" : "School Admin";
   document.title = (isBoss ? "Super Admin" : "School Admin") + " | StudyGuide";
@@ -1011,7 +1025,104 @@
         if (await run("set_ai_limit", { p_code: $("limitCode").value, p_school: value("limitSchool"), p_student: value("limitStudent") })) window.alert("Limit saved.");
       });
     }
-    await Promise.all([drawPayments(), drawUsage()]);
+    await Promise.all([drawPayments(), drawUsage(), drawProofs()]);
+  }
+
+  // ---------- proof of payment ----------
+  var proofReady = false;
+  function statusBadge(s) { return badge(s, s === "Approved" ? "green" : s === "Rejected" ? "red" : "amber"); }
+  // Photos are shrunk before sending; PDFs go as they are.
+  function readReceipt(file) {
+    var asUrl = function (blob) { return new Promise(function (ok, bad) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = bad; r.readAsDataURL(blob); }); };
+    if (file.type === "application/pdf") {
+      if (file.size > 2000000) return Promise.reject(new Error("The PDF is too big. Use a file under 2 MB."));
+      return asUrl(file);
+    }
+    return new Promise(function (ok, bad) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var scale = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+        c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+        var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); ok(c.toDataURL("image/jpeg", 0.8));
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); bad(new Error("That file is not a photo or PDF.")); };
+      img.src = url;
+    });
+  }
+  async function drawMyProofs() {
+    var done = await Promise.all([sb.rpc("school_billing"), sb.rpc("my_proofs")]);
+    var b = done[0].data && done[0].data[0];
+    $("billStatus").textContent = !b ? "" : !b.active ? "Your school's subscription ended on " + b.paid_until + ". Send your receipt to restore access."
+      : b.paid_until ? "Your school is paid until " + b.paid_until + "." : "";
+    fill($("myProofRows"), (done[1].data || []).map(function (x) {
+      return row([fmt(x.created_at), naira(x.amount), x.paid_on, statusBadge(x.status), x.reply || "-"]);
+    }), done[1].error ? done[1].error.message : "No receipts sent yet.");
+  }
+  function setupMyProofs() {
+    if (!proofReady) {
+      proofReady = true;
+      $("prDate").max = $("prDate").value = lagosToday();
+      $("proofForm").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        var send = e.submitter; if (send) send.disabled = true;
+        try {
+          var file = await readReceipt($("prFile").files[0]);
+          var r = await sb.rpc("submit_proof", { p_amount: Number($("prAmount").value), p_paid_on: $("prDate").value, p_note: $("prNote").value, p_file: file });
+          if (r.error) throw r.error;
+          e.target.reset(); $("prDate").value = lagosToday();
+          window.alert("Receipt sent. StudyGuide will check it.");
+          drawMyProofs();
+        } catch (err) { window.alert(err.message || "Could not send the receipt."); }
+        if (send) send.disabled = false;
+      });
+    }
+    drawMyProofs();
+  }
+  // An unpaid school's admin sees only the payment page.
+  function showUnpaid() {
+    $("nav").querySelectorAll("button").forEach(function (b) { b.hidden = b.dataset.view !== "billing"; b.classList.toggle("active", b.dataset.view === "billing"); });
+    document.querySelectorAll("[data-section]").forEach(function (x) { x.hidden = x.dataset.section !== "billing"; });
+    $("title").textContent = "Payment";
+    $("msg").textContent = "Other pages open again once your payment is approved.";
+    setupMyProofs();
+  }
+  async function viewProof(x) {
+    var r = await sb.rpc("proof_file", { p_id: x.id });
+    if (r.error || !r.data) { window.alert(r.error ? r.error.message : "No file."); return; }
+    var bar = el("div", "bar");
+    bar.append(button("Close", "", function () { $("report").hidden = true; }));
+    var parts = [bar, el("h3", "", x.school_name + ": " + naira(x.amount) + ", paid " + x.paid_on)];
+    if (r.data.indexOf("data:image/jpeg;") === 0) {
+      var img = el("img"); img.src = r.data; img.alt = "Receipt"; img.style.maxWidth = "100%"; parts.push(img);
+    } else {
+      var bytes = Uint8Array.from(atob(r.data.split(",")[1]), function (c) { return c.charCodeAt(0); });
+      var link = el("a", "btn primary", "Download PDF receipt");
+      link.href = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })); link.download = "receipt-" + x.id + ".pdf"; parts.push(link);
+    }
+    pageStyle(false);
+    $("reportSheet").dataset.student = "";
+    $("reportSheet").replaceChildren.apply($("reportSheet"), parts);
+    $("report").hidden = false; $("report").scrollTop = 0;
+  }
+  async function drawProofs() {
+    var r = await sb.rpc("list_proofs");
+    var waiting = (r.data || []).filter(function (x) { return x.status === "Waiting"; }).length;
+    var tab = $("nav").querySelector('[data-view="payments"]');
+    if (tab) tab.textContent = waiting ? "Payments (" + waiting + ")" : "Payments";
+    fill($("proofRows"), (r.data || []).map(function (x) {
+      var box = el("div", "actions");
+      box.append(button("View", "", function () { viewProof(x); }));
+      if (x.status === "Waiting") box.append(button("Approve", "primary", async function () {
+        var suggest = new Date(Date.now() + 120 * 86400000).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
+        var until = window.prompt("Check the money is in your account first.\n" + x.school_name + " is now paid until which date? (YYYY-MM-DD)", suggest);
+        if (until && await run("approve_proof", { p_id: x.id, p_until: until.trim() })) drawProofs();
+      }), button("Reject", "danger", async function () {
+        var why = window.prompt("Why are you rejecting it? The school will see this.");
+        if (why !== null && await run("reject_proof", { p_id: x.id, p_reason: why })) drawProofs();
+      }));
+      return row([fmt(x.created_at), x.school_name, naira(x.amount), x.paid_on, x.note || "-", statusBadge(x.status), box]);
+    }), r.error ? r.error.message : "No receipts yet.");
   }
 
   // ---------- activity ----------
@@ -1139,8 +1250,13 @@
     if (!s.data.session) return stop("Sign in on the dashboard first, then reopen this page.");
     var boss = (await sb.rpc("is_super")).data === true, mine = (await sb.rpc("my_teaching_school")).data;
     if (isBoss && !boss) { if (mine) return location.replace("/school"); return stop("Not allowed. This portal is for the super admin."); }
+    if (!isBoss && !mine && !boss) {
+      var bill = await sb.rpc("school_billing");
+      if (bill.data && bill.data[0] && !bill.data[0].active) return showUnpaid();
+    }
     if (!isBoss && !mine) { if (boss) return location.replace("/admin"); return stop("Not allowed. This portal is for school admins."); }
 
+    $("nav").querySelectorAll("button").forEach(function (b) { b.hidden = false; });   // back after an unpaid school is approved
     var results = await Promise.all([sb.rpc("admin_users"), sb.rpc("school_list"), sb.rpc("school_staff"), sb.rpc("admin_activity")]);
     var failed = results.filter(function (r) { return r.error; })[0];
     if (failed) return stop("Error: " + failed.error.message);
@@ -1174,7 +1290,7 @@
       fillProfile(staff.filter(function (t) { return t.email === myEmail; })[0]);
     }
     drawUsers(); drawActivity(); drawSchools();
-    if (isBoss) { await drawAccess(); await setupBusiness(); } else { setupScores(); setupMocks(); setupAttendance(); await drawClasswork(); }
+    if (isBoss) { await drawAccess(); await setupBusiness(); } else { setupScores(); setupMocks(); setupAttendance(); setupMyProofs(); await drawClasswork(); }
     $("msg").textContent = (isBoss ? "" : schools.map(function (x) { return x.name; }).join(", ") + " \u00b7 ") + "Updated " + fmt(Date.now());
   }
 

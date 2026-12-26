@@ -271,6 +271,27 @@
       </div>
     </section>
 
+    <section data-section="payments" hidden>
+      <div class="panel">
+        <div class="panel-head"><h2>Renewals due</h2></div>
+        <div class="wrap"><table><thead><tr><th>School</th><th>Paid until</th><th>Status</th><th></th></tr></thead><tbody id="dueRows"></tbody></table></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Record a payment</h2></div>
+        <form id="newPayment"><select id="payCode" required></select><input id="payAmount" type="number" min="1" step="any" placeholder="Amount (naira)" required><label>Paid on <input id="payOn" type="date" required></label><label>Covers until <input id="payUntil" type="date" required></label><input id="payNote" placeholder="Note, e.g. First Term 2026/2027" maxlength="120"><button class="btn primary">Save payment</button></form>
+        <div class="wrap"><table><thead><tr><th>Receipt</th><th>School</th><th>Amount</th><th>Paid on</th><th>Covers until</th><th>Note</th><th></th></tr></thead><tbody id="payRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <section data-section="usage" hidden>
+      <div class="panel">
+        <div class="panel-head"><h2>Daily AI limits</h2></div>
+        <form id="limitForm"><select id="limitCode" required></select><input id="limitSchool" type="number" min="0" placeholder="School limit per day"><input id="limitStudent" type="number" min="0" placeholder="Per student per day"><button class="btn primary">Save limit</button></form>
+        <p style="padding:0 16px 12px">Leave a box empty for no limit. One request is one AI reply, drill, exam marking or search.</p>
+        <div class="wrap"><table><thead><tr><th>School</th><th>Used today</th><th>Last 30 days</th><th>School limit</th><th>Per student</th></tr></thead><tbody id="usageRows"></tbody></table></div>
+      </div>
+    </section>
+
     <section data-section="weak" hidden>
       <div class="panel">
         <div class="panel-head"><h2>Topics students are failing</h2></div>
@@ -309,7 +330,7 @@
   var portal = location.pathname === "/school" ? "school" : "super", isBoss = portal === "super";
   document.body.className = portal;
   var VIEWS = isBoss
-    ? [["overview", "Overview"], ["schools", "Schools"], ["staff", "School admins"], ["users", "Users"], ["access", "Access"], ["activity", "Activity"]]
+    ? [["overview", "Overview"], ["schools", "Schools"], ["payments", "Payments"], ["usage", "AI usage"], ["staff", "School admins"], ["users", "Users"], ["access", "Access"], ["activity", "Activity"]]
     : [["overview", "Overview"], ["users", "Students"], ["attendance", "Attendance"], ["assignments", "Classwork"], ["scores", "Scores"], ["broadsheet", "Broadsheet"], ["mocks", "Mock exams"], ["weak", "Weak topics"], ["staff", "Staff"], ["profile", "My profile"], ["settings", "Join code"], ["activity", "Activity"]];
   VIEWS.forEach(function (v, i) { var b = document.createElement("button"); b.dataset.view = v[0]; b.textContent = v[1]; if (!i) b.className = "active"; $("nav").append(b); });
   $("roleName").textContent = isBoss ? "Super Admin" : "School Admin";
@@ -902,6 +923,97 @@
     window.addEventListener("beforeunload", function (e) { if (dayUnsaved) e.preventDefault(); });
   }
 
+  // ---------- payments, renewals, AI limits ----------
+  var businessReady = false, aiRows = [];
+  function naira(n) { return "\u20a6" + Number(n).toLocaleString("en-NG"); }
+  function schoolOptions(id) {
+    var pick = $(id), chosen = pick.value;
+    pick.replaceChildren(new Option("Choose a school", ""));
+    schools.forEach(function (x) { pick.append(new Option(x.name, x.code)); });
+    pick.value = chosen;
+  }
+  function drawDue() {
+    var today = lagosToday(), list = [];
+    schools.forEach(function (x) {
+      var until = (plans[x.code] || {}).paid_until;
+      var days = until ? Math.round((Date.parse(until) - Date.parse(today)) / 86400000) : null;
+      if (days === null || days <= 14) list.push({ school: x, until: until, days: days });
+    });
+    list.sort(function (a, b) { return (a.days === null ? 999 : a.days) - (b.days === null ? 999 : b.days); });
+    fill($("dueRows"), list.map(function (d) {
+      var status = d.days === null ? badge("No end date", "amber") : d.days < 0 ? badge("Expired " + -d.days + " day(s) ago", "red")
+        : badge(d.days === 0 ? "Ends today" : "Ends in " + d.days + " day(s)", "amber");
+      var admin = staff.filter(function (t) { return t.school === d.school.name && t.phone; })[0];
+      var send = button("WhatsApp reminder", "primary", function () {
+        var phone = admin ? String(admin.phone).replace(/\D/g, "").replace(/^0/, "234") : "";
+        var text = "Hello, this is StudyGuide. " + (d.days !== null && d.days < 0 ? "The subscription for " + d.school.name + " ended on " + d.until + "."
+          : "The subscription for " + d.school.name + (d.until ? " ends on " + d.until + "." : " is due.")) + " Please renew so your students and teachers keep access. Thank you.";
+        window.open("https://wa.me/" + phone + "?text=" + encodeURIComponent(text), "_blank", "noopener");
+      });
+      return row([d.school.name, d.until || "-", status, d.days === null ? "" : send]);
+    }), "No school is due in the next 14 days.");
+  }
+  function receipt(x) {
+    var bar = el("div", "bar");
+    bar.append(button("Print or save as PDF", "primary", function () { window.print(); }), button("Close", "", function () { $("report").hidden = true; }));
+    var head = el("header", "card-head");
+    head.append(el("h2", "", "StudyGuide"), el("h3", "", "Payment receipt"));
+    var table = el("table");
+    [["Receipt number", "SG-" + String(x.id).padStart(4, "0")], ["Received from", x.school_name], ["Amount", naira(x.amount)], ["Date paid", x.paid_on],
+     ["Subscription covers until", x.covers_until], ["Note", x.note || "-"], ["Contact", "chekusjoseph@yahoo.com"]].forEach(function (pair) { table.append(row(pair)); });
+    pageStyle(false);
+    $("reportSheet").dataset.student = "";
+    $("reportSheet").replaceChildren(bar, head, table, el("p", "key", "Thank you."));
+    $("report").hidden = false; $("report").scrollTop = 0;
+  }
+  async function drawPayments() {
+    var r = await sb.rpc("list_payments");
+    fill($("payRows"), (r.data || []).map(function (x) {
+      var box = el("div", "actions");
+      box.append(button("Receipt", "primary", function () { receipt(x); }), button("Delete", "danger", async function () {
+        if (!window.confirm("Delete this payment record? The school's Paid until date does not change.")) return;
+        var d = await sb.rpc("delete_payment", { p_id: x.id });
+        if (d.error) window.alert(d.error.message);
+        drawPayments();
+      }));
+      return row(["SG-" + String(x.id).padStart(4, "0"), x.school_name, naira(x.amount), x.paid_on, x.covers_until, x.note || "-", box]);
+    }), r.error ? r.error.message : "No payments recorded yet.");
+  }
+  async function drawUsage() {
+    var r = await sb.rpc("ai_report");
+    aiRows = r.data || [];
+    var none = function (v) { return v == null ? "No limit" : v; };
+    fill($("usageRows"), aiRows.map(function (x) {
+      var used = x.school_limit != null && x.today >= x.school_limit ? badge(x.today + " (used up)", "red") : x.today;
+      return row([x.name, used, x.month, none(x.school_limit), none(x.student_limit)]);
+    }), r.error ? r.error.message : "No schools yet.");
+  }
+  async function setupBusiness() {
+    schoolOptions("payCode"); schoolOptions("limitCode"); drawDue();
+    if (!businessReady) {
+      businessReady = true;
+      $("payOn").value = lagosToday();
+      $("newPayment").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        var send = e.submitter; if (send) send.disabled = true;   // stops a double click saving twice
+        var ok = await run("record_payment", { p_code: $("payCode").value, p_amount: Number($("payAmount").value), p_paid_on: $("payOn").value, p_until: $("payUntil").value, p_note: $("payNote").value });
+        if (send) send.disabled = false;
+        if (ok) { e.target.reset(); $("payOn").value = lagosToday(); }
+      });
+      $("limitCode").addEventListener("change", function () {
+        var x = aiRows.filter(function (a) { return a.code === $("limitCode").value; })[0] || {};
+        $("limitSchool").value = x.school_limit == null ? "" : x.school_limit;
+        $("limitStudent").value = x.student_limit == null ? "" : x.student_limit;
+      });
+      $("limitForm").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        var value = function (id) { return $(id).value === "" ? null : Number($(id).value); };
+        if (await run("set_ai_limit", { p_code: $("limitCode").value, p_school: value("limitSchool"), p_student: value("limitStudent") })) window.alert("Limit saved.");
+      });
+    }
+    await Promise.all([drawPayments(), drawUsage()]);
+  }
+
   // ---------- activity ----------
   // Tidies maths symbols and shows <u>underlines</u>. Everything else stays plain text.
   function line(parent, text, cls) {
@@ -1054,7 +1166,7 @@
       fillProfile(staff.filter(function (t) { return t.email === myEmail; })[0]);
     }
     drawUsers(); drawActivity(); drawSchools();
-    if (isBoss) await drawAccess(); else { setupScores(); setupMocks(); setupAttendance(); await drawClasswork(); }
+    if (isBoss) { await drawAccess(); await setupBusiness(); } else { setupScores(); setupMocks(); setupAttendance(); await drawClasswork(); }
     $("msg").textContent = (isBoss ? "" : schools.map(function (x) { return x.name; }).join(", ") + " \u00b7 ") + "Updated " + fmt(Date.now());
   }
 

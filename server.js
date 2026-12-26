@@ -125,12 +125,28 @@ async function hasAccess(req) {
   } catch { return false; }
 }
 
+// ---------- daily AI limit for each school ----------
+async function withinAiLimit(req) {
+  const token = (req.headers.authorization || '').replace(/^Bearer /, '');
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/count_ai_request`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: '{}',
+      signal: AbortSignal.timeout(5000)
+    });
+    // If the count cannot be checked, let the request through.
+    return !r.ok || (await r.json()) !== false;
+  } catch { return true; }
+}
+
 app.use(AI_ROUTES, async (req, res, next) => {
   const today = new Date().toISOString().slice(0, 10);
   if (today !== aiDay) { aiDay = today; aiCounts.clear(); }
   const id = await userIdFromToken(req);
   if (AUTH_ENABLED && !id) return res.status(401).json({ error: "Sign in to use StudyGuide." });
   if (AUTH_ENABLED && !(await hasAccess(req))) return res.status(403).json({ error: "You do not have access yet. Please contact us." });
+  if (AUTH_ENABLED && !(await withinAiLimit(req))) return res.status(429).json({ error: "Today's AI limit for your school is used up. Please try again tomorrow." });
   const key = id || `ip:${req.ip}`;
   const used = aiCounts.get(key) || 0;
   if (used >= (id ? AI_LIMIT_USER : AI_LIMIT_GUEST)) {

@@ -272,7 +272,7 @@
     card.style.cssText = "background:#19191d;color:#eee;border-radius:14px;padding:18px;width:100%;max-width:520px;max-height:88vh;overflow:auto;text-align:left";
     var close = el("button", "btn btn-primary", "Close"); close.type = "button";
     close.addEventListener("click", function () { back.remove(); if (typeof notifyAssignments === "function") notifyAssignments(); });
-    card.append(el("h3", "", "My classwork and assignments"));
+    card.append(el("h3", "", "My classwork and assignments")); card.lastChild.style.setProperty("color", "#ffffff", "important");
     r.data.forEach(function (x) {
       var item = el("div"); item.style.cssText = "border-top:1px solid #333;padding:14px 0";
       var written = Boolean(x.instructions);

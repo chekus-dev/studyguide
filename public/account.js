@@ -357,6 +357,26 @@
     draw();
   }
 
+  // ---------- show / hide password ----------
+  function sgEye(input) {
+    if (!document.getElementById("sg-eye-style")) {
+      var style = el("style"); style.id = "sg-eye-style";
+      style.textContent = ".sg-pass{position:relative;display:block;width:100%}.sg-pass input{width:100%;box-sizing:border-box;padding-right:48px!important}" +
+        ".sg-pass button.sg-eye{position:absolute!important;right:4px;top:50%;transform:translateY(-50%);width:40px!important;height:36px!important;margin:0!important;padding:0!important;display:flex;align-items:center;justify-content:center;background:transparent!important;border:0!important;box-shadow:none!important;color:#818cf8!important;cursor:pointer}";
+      document.head.append(style);
+    }
+    var open = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
+    var holder = el("div", "sg-pass"), eye = el("button", "sg-eye"); eye.type = "button";
+    input.replaceWith(holder); holder.append(input, eye);
+    function draw() {
+      var shown = input.type === "text";
+      eye.innerHTML = open + (shown ? '<path d="M4 4l16 16"/>' : "") + "</svg>";
+      eye.setAttribute("aria-label", shown ? "Hide password" : "Show password");
+    }
+    eye.addEventListener("click", function () { input.type = input.type === "password" ? "text" : "password"; draw(); });
+    draw();
+  }
+
   // ---------- library ----------
   function loadLib() {
     if (sb) return Promise.resolve(sb);
@@ -505,6 +525,9 @@
     var pass = field("Password", "password", "password", mode === "signup" ? "new-password" : "current-password");
     var submit = el("button", "btn btn-primary account-submit"); submit.type = "submit";
     form.append(email.wrap, pass.wrap, submit);
+    var again = field("Confirm password", "password", "confirm_password", "new-password");
+    if (mode === "signup" || mode === "newpass") form.insertBefore(again.wrap, submit);
+    sgEye(pass.input); sgEye(again.input);
     var fullName = field("Full name", "text", "full_name", "name");
     if (mode === "signup") form.prepend(fullName.wrap);
     var schoolField = field("School code (students only)", "text", "school_code", "off"); schoolField.input.required = false;
@@ -555,6 +578,7 @@
       var addr = email.input.value.trim(), pw = pass.input.value;
       if (mode !== "newpass" && !/^\S+@\S+\.\S+$/.test(addr)) { say("Enter a valid email address.", true); email.input.focus(); return; }
       if (mode !== "signin" && pw.length < 8) { say("Use at least 8 characters for your password.", true); pass.input.focus(); return; }
+      if (mode !== "signin" && pw !== again.input.value) { say("The two passwords do not match.", true); again.input.focus(); return; }
       if (!pw) { say("Enter your password.", true); pass.input.focus(); return; }
       if (mode === "signup" && fullName.input.value.trim().length < 3) { say("Enter your full name.", true); fullName.input.focus(); return; }
       busy(true); say("Please wait...");

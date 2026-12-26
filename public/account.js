@@ -573,7 +573,7 @@
     if (!session || !/^\/exam(\.html)?\/?$/.test(location.pathname)) { if (card) card.remove(); return; }
     if (card) return;
     var main = document.querySelector("main");
-    card = el("div"); card.id = "sg-mock-card";
+    card = el("div", "sg-mocks-only"); card.id = "sg-mock-card";
     card.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px;padding:16px;border-radius:14px;background:#1e1b4b;color:#fff;border:1px solid #6366f1;box-sizing:border-box;width:100%;grid-column:1/-1";
     var text = el("div"), title = el("strong", "", "School mock exams");
     title.style.cssText = "display:block;font-size:17px;color:#fff";
@@ -585,6 +585,23 @@
     if (main) main.prepend(card);
     else { card.style.cssText += ";position:fixed;right:12px;bottom:12px;width:auto;max-width:calc(100vw - 24px);z-index:9000"; document.body.append(card); }
   }, 800);
+
+  // ---------- mock exams are for school students only ----------
+  (function () {
+    var style = document.createElement("style");
+    style.textContent = "body:not(.sg-student) .sg-mocks-only.sg-mocks-only.sg-mocks-only{display:none!important}";
+    document.head.appendChild(style);
+    var who = null, askedAt = 0;
+    setInterval(async function () {
+      var id = session && session.user && session.user.id;
+      if (!id) { who = null; document.body.classList.remove("sg-student"); return; }
+      // ask once per person, then every 30 seconds in case they have just joined a school
+      if (id === who && Date.now() - askedAt < 30000) return;
+      who = id; askedAt = Date.now();
+      var r = await sb.rpc("is_school_student");
+      document.body.classList.toggle("sg-student", r.data === true);
+    }, 1000);
+  })();
 
   // ---------- sidebar box ----------
   var box = null;
@@ -617,7 +634,7 @@
     });
     var tasks = el("button", "account-signout", "My classwork"); tasks.type = "button"; tasks.addEventListener("click", showAssignments);
     menu.append(tasks, join, out);
-    var mocks = el("button", "account-signout", "Mock exams"); mocks.type = "button"; mocks.addEventListener("click", showMocks);
+    var mocks = el("button", "account-signout sg-mocks-only", "Mock exams"); mocks.type = "button"; mocks.addEventListener("click", showMocks);
     menu.insertBefore(mocks, join); box.append(avatar, menu); sgFitSidebar(); sgAccountButtons();
   }
 

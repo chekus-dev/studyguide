@@ -415,7 +415,7 @@
     var msg = el("p", "account-msg"); msg.setAttribute("role", "status");
     card.append(close, title, sub);
     if (!session) card.append(el("p", "account-fine", "New here? Email " + CONTACT + " first. Sign-up works only after your email is approved. School students: create an account with your school code."));
-    if (!session) { close.style.display = "none"; modal.style.background = "#0b0b0d"; }
+    if (!session) { close.style.display = "none"; modal.style.background = "#0b0b0d"; modal.style.zIndex = "2147483646"; }
 
     var form = el("form", "account-form"); form.noValidate = true;
     function field(label, type, name, auto) {
@@ -510,7 +510,7 @@
     session = got.data && got.data.session;
     renderBox();
     if (!session) openModal("signin");
-    if (!session && refused) { var note = $(".account-msg"); note.textContent = refused; note.className = "account-msg is-error"; }
+    if (!session && refused) { var note = $(".account-msg"); note.textContent = refused.replace(/%40/gi, "@"); note.className = "account-msg is-error"; }
     if (session) { try { await pull(); } catch (e) { setStatus("Could not sync"); } finally { ready = true; } }
   }
   start();

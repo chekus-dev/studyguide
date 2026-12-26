@@ -555,6 +555,7 @@
     sum.append(el("p", "q", mock.title + ": " + d.score + " / " + d.total + " (" + Math.round(d.score / d.total * 100) + "%)"),
       el("div", "", d.weak.length ? "Revise these topics: " + d.weak.join(", ") : ""));
     if (!d.review) sum.append(el("div", "", "The correct answers will show here after " + d.closes + "."));
+    if (d.note) { var said = el("div", "", "Your teacher's note: " + d.note); said.style.cssText = "margin-top:8px;font-weight:700"; sum.append(said); }
     wrap.append(top, sum);
     (d.review || []).forEach(function (q, i) {
       var item = el("div", "item"); item.append(el("p", "q", (i + 1) + ". " + q.q));

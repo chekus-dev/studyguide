@@ -167,7 +167,7 @@
     <section data-section="schools" hidden>
       <div class="panel">
         <div class="panel-head"><h2>Manage schools</h2></div>
-        <form id="newSchool"><input id="schoolName" placeholder="New school name" required><button class="btn primary">Create school</button></form>
+        <form id="newSchool"><input id="schoolName" placeholder="New school name" required><input id="schoolPhone" type="tel" placeholder="Main admin's WhatsApp number" maxlength="20" required><button class="btn primary">Create school</button></form>
         <form id="newTeacher"><input id="teacherEmail" type="email" placeholder="School admin's email" required><select id="teacherCode" required></select><button class="btn primary">Assign school admin</button></form>
         <form id="newPlan"><select id="planCode" required></select><label>Paid until <input id="planUntil" type="date"></label><input id="planMax" type="number" min="0" placeholder="Student limit"><button class="btn primary">Save subscription</button></form>
         <div class="wrap"><table><thead><tr><th>School</th><th>Join code</th><th>Students</th><th>Paid until</th><th></th></tr></thead><tbody id="schoolRows"></tbody></table></div>
@@ -326,7 +326,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var fmt = function (t) { return t ? new Date(t).toLocaleString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" }) : "-"; };
   var day = function (t) { return new Date(t).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }); };
-  var users = [], entries = [], schools = [], staff = [], plans = {}, opened = new Set();
+  var phones = {}, users = [], entries = [], schools = [], staff = [], plans = {}, opened = new Set();
   var portal = location.pathname === "/school" ? "school" : "super", isBoss = portal === "super";
   document.body.className = portal;
   var VIEWS = isBoss
@@ -945,7 +945,7 @@
         : badge(d.days === 0 ? "Ends today" : "Ends in " + d.days + " day(s)", "amber");
       var admin = staff.filter(function (t) { return t.school === d.school.name && t.phone; })[0];
       var send = button("WhatsApp reminder", "primary", function () {
-        var phone = admin ? String(admin.phone).replace(/\D/g, "").replace(/^0/, "234") : "";
+        var phone = phones[d.school.code] || (admin ? String(admin.phone).replace(/\D/g, "").replace(/^0/, "234") : "");
         var text = "Hello, this is StudyGuide. " + (d.days !== null && d.days < 0 ? "The subscription for " + d.school.name + " ended on " + d.until + "."
           : "The subscription for " + d.school.name + (d.until ? " ends on " + d.until + "." : " is due.")) + " Please renew so your students and teachers keep access. Thank you.";
         window.open("https://wa.me/" + phone + "?text=" + encodeURIComponent(text), "_blank", "noopener");
@@ -1069,6 +1069,10 @@
         var box = el("div", "actions"); box.append(codeButton(x));
         if (isBoss) box.append(button("Delete", "danger", function () { if (window.confirm("Delete " + x.name + "?")) run("delete_school", { p_code: x.code }); }));
         var plan = plans[x.code] || {};
+        if (isBoss) box.prepend(button(phones[x.code] ? "WhatsApp: " + phones[x.code] : "Add WhatsApp", "", function () {
+          var phone = window.prompt("WhatsApp number of the main admin at " + x.name + ":", phones[x.code] || "");
+          if (phone !== null) run("set_school_whatsapp", { p_code: x.code, p_phone: phone });
+        }));
         var day = function (offset) { return new Date(Date.now() + offset * 86400000).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }); };
         var blocked = !!plan.paid_until && plan.paid_until < day(0);
         var max = plan.max_students != null ? plan.max_students : null;
@@ -1145,6 +1149,10 @@
     var emails = new Set(users.map(function (u) { return u.email; }));
     entries = results[3].data.filter(function (a) { return emails.has(a.email); });
     schools = results[1].data; staff = results[2].data;
+    if (isBoss) {
+      phones = {};
+      ((await sb.rpc("school_whatsapps")).data || []).forEach(function (p) { phones[p.code] = p.whatsapp; });
+    }
     plans = {};
     ((await sb.rpc("school_plans")).data || []).forEach(function (p) { plans[p.code] = p; });
 
@@ -1207,7 +1215,17 @@
     $("planUntil").value = plan.paid_until || ""; $("planMax").value = plan.max_students != null ? plan.max_students : "";
   });
   onSubmit("newAssignment", "create_work", function () { return { p_kind: $("aKind").value, p_instructions: $("aText").value, p_class: $("aClass").value, p_subject: $("aSubject").value, p_topic: $("aTopic").value, p_due: $("aDue").value || null }; });
-  onSubmit("newSchool", "create_school", function () { return { p_name: $("schoolName").value }; });
+  if (isBoss) $("newSchool").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var phone = $("schoolPhone").value, count = phone.replace(/\D/g, "").length;
+    if (count < 10 || count > 15) { window.alert("Enter a full WhatsApp number, like 08012345678"); return; }
+    var made = await sb.rpc("create_school", { p_name: $("schoolName").value });
+    if (made.error) { window.alert(made.error.message); return; }
+    var saved = await sb.rpc("set_school_whatsapp", { p_code: made.data, p_phone: phone });
+    if (saved.error) window.alert("School created, but the number was not saved: " + saved.error.message);
+    e.target.reset();
+    await load();
+  });
   onSubmit("newTeacher", "set_teacher", function () { return { p_email: $("teacherEmail").value, p_code: $("teacherCode").value }; });
   onSubmit("newStaff", "add_school_admin", function () { return { p_email: $("staffEmail").value }; });
 

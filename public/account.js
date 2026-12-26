@@ -260,6 +260,14 @@
       msg
     );
     document.body.append(lock);
+    // Open the app by itself once the person is approved.
+    var recheck = async function () {
+      if (!lock || document.hidden) return;
+      var again = await sb.rpc("has_access");
+      if (again.data === true) location.reload();
+    };
+    setInterval(recheck, 10000);
+    document.addEventListener("visibilitychange", recheck);
   }
 
   // ---------- assignments from the school ----------

@@ -692,6 +692,34 @@
     }, 1000);
   })();
 
+  // ---------- the class the school set for this student ----------
+  (function () {
+    var who = null, cls = null, asked = 0;
+    async function ask(id) {
+      asked = Date.now();
+      var r = await sb.rpc("my_class");
+      if (!r.error && id === who) cls = r.data || null;
+    }
+    function show() {
+      ["class-level", "video-level"].forEach(function (name) {
+        var pick = document.getElementById(name);
+        if (!pick) return;
+        if (cls) { pick.value = cls; pick.disabled = true; pick.title = "Set by your school"; pick.dataset.sgClass = "1"; }
+        else if (pick.dataset.sgClass) { pick.disabled = false; pick.title = ""; delete pick.dataset.sgClass; }
+      });
+      if (!cls) return;
+      var label = document.getElementById("dashboard-class-label"), stat = document.getElementById("dashboard-stat-level");
+      if (label && label.textContent !== cls + " learner") label.textContent = cls + " learner";
+      if (stat && stat.textContent !== cls) stat.textContent = cls;
+    }
+    setInterval(function () {
+      var id = (session && session.user && session.user.id) || null;
+      if (id !== who) { who = id; cls = null; asked = 0; }
+      if (id && sb && Date.now() - asked > 30000) ask(id);
+      show();
+    }, 1000);
+  })();
+
   // ---------- sidebar box ----------
   var box = null;
   function renderBox() {

@@ -893,6 +893,7 @@ app.post('/exam-questions', async (req, res) => {
   Mix easy, medium and hard questions, like a real paper. Use the Nigerian context where natural.
 
   HARD REQUIREMENTS:
+  - Underline the words you want to give in any question to match the answer and make it plain english.
   - Never write any silly or obviously wrong options. All options must be plausible and relevant to the question.
   - And also use very straightforward and simple terms and symbols that a Nigerian ${level} student can understand easily.
   - And take your time to write all the questions in clear, simple and straightforward english, so that the student can understand easily.

@@ -730,6 +730,11 @@
       info("Next term begins", write("")));
 
     var count = function (action) { return results.filter(function (r) { return r.action === action; }).length; };
+    // a drill taken again after passing is still one drill
+    var drillsPassed = function () {
+      return new Set(results.filter(function (r) { return r.action === "Passed drill"; })
+        .map(function (r) { return String(r.detail || "").replace(/\nScore: .*$/, "") || r.at; })).size;
+    };
     var finished = function (w) { return w.total > 0 && w.done >= w.total; };
     var tally = function (kind) { var all = work.filter(function (w) { return w.kind === kind; }); return all.filter(finished).length + " of " + all.length; };
 
@@ -745,7 +750,7 @@
       ["Attendance", mark ? mark.present + " of " + (mark.present + mark.absent) + " days (" + Math.round(mark.present / (mark.present + mark.absent) * 100) + "%)" : "Not recorded"],
       ["Times late", mark ? mark.late : "-"],
       ["Classwork done", tally("Classwork")], ["Assignments done", tally("Assignment")], ["Missed work (scored 0)", work.filter(function (w) { return w.missed; }).length],
-      ["Drills passed / failed", count("Passed drill") + " / " + count("Failed drill")]
+      ["Drills passed", drillsPassed()], ["Failed drill attempts", count("Failed drill")]
     ], "", "half");
     var halves = el("div", "halves"); halves.append(summary, traits);
 

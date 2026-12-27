@@ -509,6 +509,7 @@ async function generateWithFallback(mode, message, subject, level, history, sele
         const subjectName = getSubjectName(subject);
         const prompt = `Create a short learning path for the selected topic "${topic || message}" in ${subjectName} for a ${level || "student"}.
         Keep every step specific to this selected topic and ${subjectName}.
+        Don't repeat steps in the roadmap please.
         Return only exactly five numbered practical steps, with  introduction, analysis, planning and other text.`;
         const result = await model.generateContent(prompt);
         const steps = extractRoadmapSteps(result.response.text());
@@ -579,6 +580,7 @@ async function generateWithFallback(mode, message, subject, level, history, sele
         const subjectName = getSubjectName(subject);
         const prompt = `Create a short learning path for the selected topic "${topic || message}" in ${subjectName} for a ${level || "student"}.
         Keep every step specific to this selected topic and ${subjectName}.
+        Don't repeat steps in the roadmap please.
         Return only exactly five numbered practical steps, with  introduction, analysis, planning and  other text.`;
         const text = await generateWithDeepSeek([
           { role: "system", content: "Create concise, age-appropriate school learning paths. Do not include internal reasoning." },

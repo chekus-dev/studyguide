@@ -750,7 +750,7 @@
       ["Attendance", mark ? mark.present + " of " + (mark.present + mark.absent) + " days (" + Math.round(mark.present / (mark.present + mark.absent) * 100) + "%)" : "Not recorded"],
       ["Times late", mark ? mark.late : "-"],
       ["Classwork done", tally("Classwork")], ["Assignments done", tally("Assignment")], ["Missed work (scored 0)", work.filter(function (w) { return w.missed; }).length],
-      ["Drills passed", drillsPassed()], ["Failed drill attempts", count("Failed drill")]
+      ["Reviews passed", count("Passed review")], ["Drills passed", drillsPassed()], ["Failed drill attempts", count("Failed drill")]
     ], "", "half");
     var halves = el("div", "halves"); halves.append(summary, traits);
 

@@ -675,6 +675,23 @@
     }, 1000);
   })();
 
+  // ---------- the super admin does not join schools ----------
+  (function () {
+    var style = document.createElement("style");
+    style.textContent = "body.sg-super .sidebar .account-menu .account-signout.sg-join{display:none!important}";
+    document.head.appendChild(style);
+    var who = null;
+    setInterval(async function () {
+      var id = session && session.user && session.user.id;
+      if (id === who) return;
+      who = id;
+      document.body.classList.remove("sg-super");
+      if (!id) return;
+      var r = await sb.rpc("is_super");
+      if (r.error) who = null; else document.body.classList.toggle("sg-super", r.data === true);
+    }, 1000);
+  })();
+
   // ---------- sidebar box ----------
   var box = null;
   function renderBox() {
@@ -697,7 +714,7 @@
     var menu = el("div", "account-menu"); menu.append(el("strong", "", email));
     var sync = el("small", "", statusText || "Progress saved"); sync.id = "account-sync"; menu.append(sync);
     var out = el("button", "account-signout", "Sign out"); out.type = "button"; out.addEventListener("click", signOut);
-    var join = el("button", "account-signout", "Join school"); join.type = "button";
+    var join = el("button", "account-signout sg-join", "Join school"); join.type = "button";
     join.addEventListener("click", async function () {
       var code = window.prompt("Enter your school code. Your school will be able to see your name, progress and activity once a parent or guardian consents.");
       if (!code) return;

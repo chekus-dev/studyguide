@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Admin Console | StudyGuide</title>
 <style>
+  @media (max-width:760px){#addStudent input{min-width:100%!important}}
   :root{--bg:#f5f6fa;--card:#fff;--line:#e5e7ef;--text:#111827;--muted:#6b7280;--brand:#4f46e5;--side:#111827;--green:#047857;--red:#b91c1c;--amber:#92400e}
   body.school{--brand:#0f766e;--side:#062e2b}
   *{box-sizing:border-box}
@@ -149,6 +150,26 @@
       <div class="panel">
         <div class="panel-head"><h2>Recent activity</h2></div>
         <div class="wrap"><table><thead><tr><th>Time</th><th>Name</th><th>Action</th></tr></thead><tbody id="recent"></tbody></table></div>
+      </div>
+    </section>
+
+    <section data-section="add" hidden>
+      <div class="panel">
+        <div class="panel-head"><h2>Add a student</h2></div>
+        <form id="addStudent">
+          <input id="nName" style="flex:1;min-width:300px" placeholder="Student's full name (first name first)" required minlength="3" maxlength="80" autocomplete="off">
+          <input id="nEmail" type="email" placeholder="Student's email" required autocomplete="off">
+          <input id="nPass" placeholder="Password (8 or more)" required minlength="8" maxlength="72" autocomplete="off">
+          <button class="btn" type="button" id="nMake">Make password</button>
+          <input id="nParent" style="flex:1;min-width:340px" placeholder="Parent's name (only if consent form is signed)" maxlength="120" autocomplete="off">
+          <label>Passport photo (optional) <input id="nPhoto" type="file" accept="image/*"></label>
+          <button class="btn primary" id="nAdd">Add student</button>
+        </form>
+        <p id="nNote" role="status" style="padding:0 16px 16px"></p>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Logins to give out</h2><div class="tools"><button class="btn" type="button" id="exportLogins">Download list</button></div></div>
+        <div class="wrap"><table><thead><tr><th>Student</th><th>Email</th><th>Password</th><th></th></tr></thead><tbody id="loginRows"></tbody></table></div>
       </div>
     </section>
 
@@ -348,6 +369,7 @@
     ? [["overview", "Overview"], ["schools", "Schools"], ["payments", "Payments"], ["usage", "AI usage"], ["staff", "School admins"], ["users", "Users"], ["access", "Access"], ["activity", "Activity"]]
     : [["overview", "Overview"], ["users", "Students"], ["attendance", "Attendance"], ["assignments", "Classwork"], ["scores", "Scores"], ["broadsheet", "Broadsheet"], ["mocks", "Mock exams"], ["weak", "Weak topics"], ["staff", "Staff"], ["profile", "My profile"], ["settings", "Join code"], ["activity", "Activity"]];
   if (!isBoss) VIEWS.splice(VIEWS.length - 1, 0, ["billing", "Payment"]);
+  if (!isBoss) VIEWS.splice(2, 0, ["add", "Add students"]);
   VIEWS.forEach(function (v, i) { var b = document.createElement("button"); b.dataset.view = v[0]; b.textContent = v[1]; if (!i) b.className = "active"; $("nav").append(b); });
   $("roleName").textContent = isBoss ? "Super Admin" : "School Admin";
   document.title = (isBoss ? "Super Admin" : "School Admin") + " | StudyGuide";
@@ -391,6 +413,66 @@
     var r = await sb.rpc(name, args);
     if (r.error) { window.alert(r.error.message); return false; }
     await load(); return true;
+  }
+
+  // ---------- add students ----------
+  var logins = [];
+  function makePassword() {
+    var set = "abcdefghjkmnpqrstuvwxyz23456789";
+    return Array.from(crypto.getRandomValues(new Uint32Array(10)), function (n) { return set[n % set.length]; }).join("");
+  }
+  function passportPhoto(file) {
+    return new Promise(function (done, fail) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var c = document.createElement("canvas"); c.width = 350; c.height = 450;
+        var scale = Math.max(350 / img.width, 450 / img.height), w = img.width * scale, h = img.height * scale;
+        var x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 350, 450);
+        x.drawImage(img, (350 - w) / 2, (450 - h) / 2, w, h);
+        URL.revokeObjectURL(url); done(c.toDataURL("image/jpeg", 0.82));
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); fail(new Error("That file is not a picture.")); };
+      img.src = url;
+    });
+  }
+  async function drawLogins() {
+    var r = await sb.rpc("school_logins");
+    logins = r.data || [];
+    fill($("loginRows"), logins.map(function (x) {
+      var box = el("div", "actions");
+      box.append(button("Copy", "", function () {
+        var text = "StudyGuide login\nWebsite: " + location.origin + "\nEmail: " + x.email + "\nPassword: " + x.password;
+        navigator.clipboard.writeText(text).then(function () { $("nNote").textContent = "Login copied for " + (x.full_name || x.email) + "."; },
+          function () { window.prompt("Copy this login:", text); });
+      }), button("Remove from list", "danger", function () {
+        if (window.confirm("Remove this password from the list? The student's account stays.")) sb.rpc("forget_login", { p_user: x.user_id }).then(drawLogins);
+      }));
+      return row([x.full_name || "-", x.email, x.password, box]);
+    }), r.error ? r.error.message : "No logins recorded yet.");
+  }
+  if (!isBoss) {
+    $("nMake").addEventListener("click", function () { $("nPass").value = makePassword(); });
+    $("addStudent").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var file = $("nPhoto").files[0], parent = $("nParent").value.trim();
+      if (file && !parent) { $("nNote").textContent = "A photo needs the parent's name. Add it, or remove the photo."; return; }
+      $("nAdd").disabled = true; $("nNote").textContent = "Adding...";
+      try {
+        var r = await sb.rpc("add_student", { p_name: $("nName").value, p_email: $("nEmail").value, p_password: $("nPass").value,
+          p_parent: parent || null, p_photo: file ? await passportPhoto(file) : null });
+        if (r.error) $("nNote").textContent = r.error.message;
+        else { $("nNote").textContent = "Added " + $("nName").value.trim() + ". The login is in the list below."; e.target.reset(); await load(); await drawLogins(); }
+      } catch (err) { $("nNote").textContent = err.message; }
+      $("nAdd").disabled = false;
+    });
+    $("nav").addEventListener("click", function (e) { if (e.target.dataset.view === "add") drawLogins(); });
+    $("exportLogins").addEventListener("click", function () {
+      var safe = function (v) { var s = String(v == null ? "" : v); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+      var lines = [["Name", "Email", "Password"]].concat(logins.map(function (x) { return [x.full_name, x.email, x.password]; }))
+        .map(function (r) { return r.map(safe).join(","); });
+      var a = el("a"); a.href = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/csv" }));
+      a.download = "student-logins.csv"; a.click(); URL.revokeObjectURL(a.href);
+    });
   }
 
   // ---------- people ----------

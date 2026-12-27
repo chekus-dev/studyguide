@@ -161,6 +161,7 @@
           <input id="nEmail" type="email" placeholder="Student's email" required autocomplete="off">
           <input id="nPass" placeholder="Password (8 or more)" required minlength="8" maxlength="72" autocomplete="off">
           <button class="btn" type="button" id="nMake">Make password</button>
+          <select id="nClass" required><option value="">Choose class</option><option>JSS1</option><option>JSS2</option><option>JSS3</option><option>SSS1</option><option>SSS2</option><option>SSS3</option></select>
           <input id="nParent" style="flex:1;min-width:340px" placeholder="Parent's name (only if consent form is signed)" maxlength="120" autocomplete="off">
           <label>Passport photo (optional) <input id="nPhoto" type="file" accept="image/*"></label>
           <button class="btn primary" id="nAdd">Add student</button>
@@ -461,7 +462,9 @@
         var r = await sb.rpc("add_student", { p_name: $("nName").value, p_email: $("nEmail").value, p_password: $("nPass").value,
           p_parent: parent || null, p_photo: file ? await passportPhoto(file) : null });
         if (r.error) $("nNote").textContent = r.error.message;
-        else { $("nNote").textContent = "Added " + $("nName").value.trim() + ". The login is in the list below."; e.target.reset(); await load(); await drawLogins(); }
+        else {
+          var set = await sb.rpc("set_student_class", { p_user: r.data, p_class: $("nClass").value });
+          $("nNote").textContent = "Added " + $("nName").value.trim() + ". The login is in the list below." + (set.error ? " The class was not saved: set it under Students." : ""); e.target.reset(); await load(); await drawLogins(); }
       } catch (err) { $("nNote").textContent = err.message; }
       $("nAdd").disabled = false;
     });
@@ -488,6 +491,18 @@
     else box.append(badge("Missing", "amber"), button("Record", "primary", ask));
     return box;
   }
+  function classCell(u) {
+    if (isBoss || u.role !== "student") return u.class || "-";
+    var pick = el("select"); pick.style.minWidth = "100px";
+    ["", "JSS1", "JSS2", "JSS3", "SSS1", "SSS2", "SSS3"].forEach(function (c) { var o = el("option", "", c || "Not set"); o.value = c; pick.append(o); });
+    if (u.class && !pick.querySelector('option[value="' + CSS.escape(u.class) + '"]')) pick.append(el("option", "", u.class));
+    pick.value = u.class || "";
+    pick.setAttribute("aria-label", "Class of " + (u.full_name || u.email));
+    pick.addEventListener("change", function () {
+      run("set_student_class", { p_user: u.user_id, p_class: pick.value }).then(function (ok) { if (!ok) pick.value = u.class || ""; });
+    });
+    return pick;
+  }
   function userActions(u) {
     var box = el("div", "actions");
     box.append(button("Lessons", "", function () { showLessons(u); }));
@@ -508,7 +523,7 @@
   function drawUsers() {
     fill($("rows"), shownUsers().map(function (u) {
       return row([person(u.full_name, u.email), u.school || "-", consentCell(u), isOnline(u) ? badge("Online", "green") : badge("Offline"),
-        fmt(u.last_seen), u.class || "-", u.lessons, u.steps_done, fmt(u.joined), userActions(u)]);
+        fmt(u.last_seen), classCell(u), u.lessons, u.steps_done, fmt(u.joined), userActions(u)]);
     }), "No people to show.");
   }
   function exportUsers() {
@@ -1017,7 +1032,7 @@
     var saved = {}; r.data.forEach(function (x) { saved[x.user_id] = x.status; });
     var list = classStudents(cls);
     fill($("dayRows"), list.map(function (u) {
-      var pick = el("select");
+      var pick = el("select"); pick.style.minWidth = "100px";
       [["", "Not marked"], ["Present", "Present"], ["Absent", "Absent"], ["Late", "Late"]].forEach(function (o) { pick.append(new Option(o[1], o[0])); });
       pick.value = saved[u.user_id] || "";
       pick.addEventListener("change", function () { dayUnsaved = true; });

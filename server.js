@@ -511,7 +511,7 @@ async function generateWithFallback(mode, message, subject, level, history, sele
         Keep every step specific to this selected topic and ${subjectName}.
         Don't repeat steps in the roadmap please.
         Return only exactly five numbered practical steps, with  introduction, analysis, planning and other text.`;
-        const result = await model.generateContent(prompt, { timeout: 15000 });
+        const result = await model.generateContent(prompt);
         const steps = extractRoadmapSteps(result.response.text());
         if (steps.length !== 5) throw new Error("Generated roadmap did not contain exactly five numbered steps");
         return {
@@ -554,7 +554,7 @@ async function generateWithFallback(mode, message, subject, level, history, sele
 
       const result = await chat.sendMessage(image
         ? [{ text: finalMessage }, { inlineData: { mimeType: image.mimeType, data: image.data } }]
-        : finalMessage, { timeout: 15000 });
+        : finalMessage);
       const parsed = JSON.parse(result.response.text());
       return normalizeTutorResponse(
         parsed,
@@ -628,7 +628,7 @@ app.post('/chat', async (req, res) => {
     image = { mimeType, data };
   }
   try {
-    const response = await withTimeout(generateWithFallback(mode, message, subject, level, history, topic, image), 30000, "Tutor request timed out.");
+    const response = await generateWithFallback(mode, message, subject, level, history, topic, image);
     res.json(response);
   } catch (error) {
     console.error("Chat generation failed for all configured providers:", error);
@@ -661,7 +661,7 @@ app.post('/transcribe', express.raw({ type: "audio/*", limit: "15mb" }), async (
           "Content-Type": req.get("content-type")
         },
         body: req.body,
-        signal: AbortSignal.timeout(30000)
+        signal: AbortSignal.timeout(45000)
       });
       let result;
       try {
@@ -843,8 +843,8 @@ app.post('/drill', async (req, res) => {
 });
 
 // ---------- WAEC / NECO (SSCE) exam practice ----------
-const EXAM_REQUEST_TIMEOUT_MS = 28000;
-const EXAM_GEMINI_ATTEMPT_TIMEOUT_MS = 18000;
+const EXAM_REQUEST_TIMEOUT_MS = 55000;
+const EXAM_GEMINI_ATTEMPT_TIMEOUT_MS = 25000;
 
 function parseExamQuestions(text, count) {
   const jsonMatch = String(text).match(/\[[\s\S]*\]/);
@@ -972,8 +972,8 @@ function parseExamMarking(text, items) {
   };
 }
 
-const EXAM_MARK_TIMEOUT_MS = 28000;
-const EXAM_MARK_ATTEMPT_TIMEOUT_MS = 18000;
+const EXAM_MARK_TIMEOUT_MS = 75000;
+const EXAM_MARK_ATTEMPT_TIMEOUT_MS = 35000;
 
 app.post('/exam-mark', async (req, res) => {
   const { subject, level = "SSS3" } = req.body || {};

@@ -257,7 +257,7 @@ function renderMarkdown(container, markdown) {
 
 async function requestTutor({ mode, message, history, image = null }) {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 120000);
+  const timeoutId = setTimeout(() => controller.abort(), 30000);
   let response;
   try {
     response = await fetch("/chat", {
@@ -267,7 +267,7 @@ async function requestTutor({ mode, message, history, image = null }) {
       signal: controller.signal
     });
   } catch (error) {
-    if (error.name === "AbortError") throw new Error("Tutor request timed out after 2 minutes.");
+    if (error.name === "AbortError") throw new Error("Tutor request timed out after 30 seconds. Try again.");
     throw error;
   } finally {
     clearTimeout(timeoutId);
@@ -1162,7 +1162,7 @@ function initExam() {
     result.textContent = "Your tutor is marking your paper... this can take up to a minute.";
 
     let marking = null, usedFallback = false;
-    const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 85000);
+    const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 30000);
     try {
       const response = await fetch("/exam-mark", {
         method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
@@ -1231,8 +1231,8 @@ function initExam() {
     event.preventDefault();
     const board = $("#exam-board").value, subject = subjectSelect.value, count = Number($("#exam-count").value), topic = $("#exam-topic").value.trim();
     try { localStorage.setItem(EXAM_KEY, JSON.stringify({ board, subject, count })); } catch {}
-    startBtn.disabled = true; status.className = "status-message"; status.textContent = `Writing your questions... this can take up to ${count === 20 ? 50 : 30} seconds.`;
-    const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 60000);
+    startBtn.disabled = true; status.className = "status-message"; status.textContent = `Writing your questions... this can take up to 30 seconds.`;
+    const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 30000);
     try {
       const response = await fetch("/exam-questions", {
         method: "POST", headers: { "Content-Type": "application/json" },

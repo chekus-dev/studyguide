@@ -1383,9 +1383,6 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
   /* 3. UI Mockup Window - THE FIX */
   .mockup-container { margin: 20px auto 60px; padding: 0 16px; }
   
-  /* Remove the 3D tilt */
-  .mockup-window { transform: rotateX(0) !important; border-radius: var(--radius-md); }
-  
   /* Force the mockup body to single column and hide sidebar */
   .mockup-body { 
     grid-template-columns: 1fr !important; 
@@ -1475,10 +1472,6 @@ body[data-page="review"] { --primary: #1c7f0f; --primary-hover: #246311; --prima
   .mockup-container {
     margin: 20px auto 60px;
     padding: 0 16px;
-  }
-  .mockup-window {
-    transform: rotateX(0) !important; /* Remove the 3D tilt on mobile */
-    border-radius: var(--radius-md);
   }
   .mockup-header {
     padding: 10px 16px;
@@ -1877,4 +1870,16 @@ body.account-modal-open { overflow: hidden; }
   .modal-content { width: 100%; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); padding: 20px 16px 32px; -webkit-overflow-scrolling: touch; }
   #drill-questions, #drill-questions * { min-width: 0; overflow-wrap: anywhere; }
   #submit-drill-btn { width: 100%; }
+}
+
+
+/* Landing page navbar on phones */
+@media (max-width: 768px) {
+  .landing-nav { padding: 14px 12px !important; gap: 8px; }
+  .landing-nav .brand { margin: 0 !important; gap: 8px !important; font-size: 18px !important; }
+  .landing-nav > div { gap: 8px !important; flex-shrink: 0; }
+  .landing-nav .btn { padding: 0 12px !important; }
+}
+@media (max-width: 380px) {
+  .landing-nav a[href="#about"] { display: none; }
 }

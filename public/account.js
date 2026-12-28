@@ -785,7 +785,7 @@
     var title = el("h3"); var sub = el("p", "account-sub");
     var msg = el("p", "account-msg"); msg.setAttribute("role", "status");
     card.append(close, title, sub);
-    if (!session) { var home = el("a", "", "← Go back to home"); home.href = "/landing"; home.style.cssText = "display:inline-block;margin:0 0 12px;font-weight:700;font-size:14px;color:inherit;text-decoration:none"; card.prepend(home); }
+    if (!session) { var home = el("a", "", "← Go back to home"); home.href = "/landing"; home.style.cssText = "display:inline-flex;align-items:center;margin:0 0 18px;padding:10px 18px;border:1px solid var(--primary);border-radius:999px;background:var(--primary-soft);font-weight:700;font-size:14px;color:var(--primary);text-decoration:none"; card.prepend(home); }
     if (!session) {
       sgStyles();
       var info = el("div", "sg-info");
